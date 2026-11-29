@@ -2,3 +2,17 @@ xrobot: 1.0.1
 modules:
 - xrobot-org/BuzzerAlarm@same-or-dev
 - xrobot-org/BMI088@same-or-dev
+- xrobot-org/MadgwickAHRS
+- QDU-Robomaster/Motor
+- QDU-Robomaster/RMMotor
+- QDU-Robomaster/CMD
+- QDU-Robomaster/DR16
+- QDU-Robomaster/EventBinder
+- QDU-Robomaster/Chassis
+- QDU-Robomaster/PowerControl
+- QDU-Robomaster/Referee
+- SCNU-Vanguard/VanguardDMMotor
+- SCNU-Vanguard/G4FricMotor
+- SCNU-Vanguard/NeckGimbal
+- SCNU-Vanguard/TriFricLauncher
+- SCNU-Vanguard/SPVisionBridge

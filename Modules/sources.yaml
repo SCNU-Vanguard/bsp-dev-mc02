@@ -3,3 +3,5 @@ sources:
   priority: 0
 - url: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
   priority: 0
+- url: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
+  priority: 0
