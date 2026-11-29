@@ -103,35 +103,35 @@ modules:
     requested: null
     resolved_ref: dev
     ref_kind: branch
-    commit: 06fbf65ae31ab5dc7cdcc63d1066d2196e6e6114
+    commit: 2f7fdc7828e16466748f7005621f2b7d463c159b
   SCNU-Vanguard/NeckGimbal:
     repo: https://github.com/SCNU-Vanguard/NeckGimbal.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
     requested: null
     resolved_ref: dev
     ref_kind: branch
-    commit: 3f3476f2dceec97030faf78c7c5b05474931f6f0
+    commit: a660bcd4d5e310531406536af631d31db58f3311
   SCNU-Vanguard/SPVisionBridge:
     repo: https://github.com/SCNU-Vanguard/SPVisionBridge.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
     requested: null
     resolved_ref: dev
     ref_kind: branch
-    commit: 2abb9dd7ac8ba6a5ce679d323ec5dfebbb86dc00
+    commit: 21047f4e799ff2780d0f780cf0abe2c63ad72245
   SCNU-Vanguard/TriFricLauncher:
     repo: https://github.com/SCNU-Vanguard/TriFricLauncher.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
     requested: null
     resolved_ref: dev
     ref_kind: branch
-    commit: 226816307e893608c442d1f60fa0905085688cd5
+    commit: 4e9d735522552187f2ea4351d11b035cd6e752f8
   SCNU-Vanguard/VanguardDMMotor:
     repo: https://github.com/SCNU-Vanguard/VanguardDMMotor.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
     requested: null
     resolved_ref: dev
     ref_kind: branch
-    commit: de327fb11487d2a176259a3dcf24a99f4f9eb8c8
+    commit: f17f9cc8563d8b248500a94f3cdeaaab74ef44b9
   xrobot-org/BMI088:
     repo: https://github.com/xrobot-org/BMI088.git
     source: https://xrobot.work/xrobot-modules/index.yaml
