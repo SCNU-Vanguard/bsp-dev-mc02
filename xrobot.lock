@@ -117,7 +117,7 @@ modules:
     requested: null
     resolved_ref: dev
     ref_kind: branch
-    commit: b115b5e15b35319b2a25f562f612b5fd4f676907
+    commit: 2abb9dd7ac8ba6a5ce679d323ec5dfebbb86dc00
   SCNU-Vanguard/TriFricLauncher:
     repo: https://github.com/SCNU-Vanguard/TriFricLauncher.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
