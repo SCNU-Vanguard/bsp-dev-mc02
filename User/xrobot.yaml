@@ -25,14 +25,14 @@ modules:
           rotation: '{0.70710678f, 0.0f, 0.0f, 0.70710678f}'
           pid_param:
             k: 1.0f
-            p: 0.15f
-            i: 0.01f
+            p: 0.25f
+            i: 0.025f
             d: 0.0f
-            i_limit: 0.3f
-            out_limit: 0.6f
+            i_limit: 20.0f
+            out_limit: 0.8f
             cycle: false
           gyro_topic_name: "gimbal_gyro"
-          accl_topic_name: "bmi088_accl"
+          accl_topic_name: "gimbal_accl"
           target_temperature: 45
           task_stack_depth: 2048
   - module: xrobot-org/MadgwickAHRS
@@ -42,7 +42,7 @@ modules:
       - param:
           beta: 0.05f
           gyro_topic_name: "gimbal_gyro"
-          accl_topic_name: "bmi088_accl"
+          accl_topic_name: "gimbal_accl"
           quaternion_topic_name: "gimbal_quat"
           euler_topic_name: "gimbal_euler"
           task_stack_depth: 2048
@@ -148,7 +148,7 @@ modules:
       - param:
           can_id: 5
           feedback_id: 0x15
-          reverse: false
+          reverse: true
           p_max: 3.14159265f
           v_max: 10.0f
           t_max: 10.0f
@@ -251,13 +251,27 @@ modules:
       - cmd: cmd
       - task_stack_depth: 2048
       - param: '{}'
-  - module: SCNU-Vanguard/SPVisionBridge
-    id: vision
+  - module: QDU-Robomaster/HostData
+    id: hostdata
+    args:
+      - cmd: cmd
+      - host_gimbal_topic_name: "target_euler"
+      - host_chassis_data_topic_name: "chassis_data"
+      - host_fire_topic_name: "fire_notify"
+  - module: xrobot-org/SharedTopic
+    id: sharedtopic
     args:
       - uart: usb_otg_hs_cdc2
-      - cmd: cmd
-      - task_stack_depth: 2048
-      - param: '{}'
+      - ramfs: ramfs
+      - uart_name: "usb_otg_hs_cdc2"
+      - buffer_size: 512
+      - topic_configs: '{"target_euler", "fire_notify"}'
+  - module: xrobot-org/SharedTopicClient
+    id: sharedtopicclient
+    args:
+      - uart: usb_otg_hs_cdc2
+      - slot_count: 20
+      - topic_configs: '{"gimbal_gyro", "gimbal_accl", "gimbal_quat", "robot_game_ref"}'
   - module: QDU-Robomaster/EventBinder
     id: event_binder
     args:
@@ -268,6 +282,6 @@ modules:
           - '{"gimbal", gimbal}'
           - '{"launcher", launcher}'
       - event_binding_groups:
-          - '{{{"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "chassis", Chassis<Omni>::ChassisMode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "gimbal", NeckGimbal::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "launcher", TriFricLauncher::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "chassis", Chassis<Omni>::ChassisMode::FOLLOW}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "gimbal", NeckGimbal::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "launcher", TriFricLauncher::Mode::STOP}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "cmd", CMD::Mode::CMD_AUTO_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "chassis", Chassis<Omni>::ChassisMode::ROTOR}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "gimbal", NeckGimbal::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "launcher", TriFricLauncher::Mode::CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_TOP, "gimbal", NeckGimbal::Mode::NORMAL}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "gimbal", NeckGimbal::Mode::STRETCH}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "chassis", Chassis<Omni>::ChassisMode::INDEPENDENT}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "gimbal", NeckGimbal::Mode::SHRINK}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "chassis", Chassis<Omni>::ChassisMode::INDEPENDENT}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "launcher", TriFricLauncher::Mode::RELAX}}}'
+          - '{{{"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "chassis", Chassis<Omni>::ChassisMode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "gimbal", NeckGimbal::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "launcher", TriFricLauncher::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "chassis", Chassis<Omni>::ChassisMode::FOLLOW}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "gimbal", NeckGimbal::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "launcher", TriFricLauncher::Mode::CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "cmd", CMD::Mode::CMD_AUTO_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "chassis", Chassis<Omni>::ChassisMode::ROTOR}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "gimbal", NeckGimbal::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "launcher", TriFricLauncher::Mode::CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_TOP, "gimbal", NeckGimbal::Mode::NORMAL}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "gimbal", NeckGimbal::Mode::STRETCH}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "chassis", Chassis<Omni>::ChassisMode::INDEPENDENT}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "gimbal", NeckGimbal::Mode::SHRINK}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "chassis", Chassis<Omni>::ChassisMode::INDEPENDENT}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "launcher", TriFricLauncher::Mode::RELAX}}}'
 settings:
   monitor_sleep_ms: 1000
