@@ -11,11 +11,11 @@ modules:
 - QDU-Robomaster/Chassis
 - QDU-Robomaster/PowerControl
 - QDU-Robomaster/Referee
-- SCNU-Vanguard/VanguardDMMotor
+- SCNU-Vanguard/VanguardDMMotor@same-or-dev
 - SCNU-Vanguard/G4FricMotor
-- SCNU-Vanguard/NeckGimbal@dev
+- SCNU-Vanguard/NeckGimbal@same-or-dev
 - SCNU-Vanguard/TriFricLauncher
 - SCNU-Vanguard/SPVisionBridge
-- QDU-Robomaster/HostData
-- xrobot-org/SharedTopic
-- xrobot-org/SharedTopicClient
+- QDU-Robomaster/HostData@same-or-dev
+- xrobot-org/SharedTopic@same-or-dev
+- xrobot-org/SharedTopicClient@same-or-dev

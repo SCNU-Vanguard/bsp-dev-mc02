@@ -10,7 +10,7 @@ requests:
 - id: QDU-Robomaster/EventBinder
   ref: null
 - id: QDU-Robomaster/HostData
-  ref: null
+  ref: same-or-dev
 - id: QDU-Robomaster/Motor
   ref: null
 - id: QDU-Robomaster/PowerControl
@@ -22,13 +22,13 @@ requests:
 - id: SCNU-Vanguard/G4FricMotor
   ref: null
 - id: SCNU-Vanguard/NeckGimbal
-  ref: dev
+  ref: same-or-dev
 - id: SCNU-Vanguard/SPVisionBridge
   ref: null
 - id: SCNU-Vanguard/TriFricLauncher
   ref: null
 - id: SCNU-Vanguard/VanguardDMMotor
-  ref: null
+  ref: same-or-dev
 - id: xrobot-org/BMI088
   ref: same-or-dev
 - id: xrobot-org/BuzzerAlarm
@@ -36,9 +36,9 @@ requests:
 - id: xrobot-org/MadgwickAHRS
   ref: null
 - id: xrobot-org/SharedTopic
-  ref: null
+  ref: same-or-dev
 - id: xrobot-org/SharedTopicClient
-  ref: null
+  ref: same-or-dev
 modules:
   QDU-Robomaster/CMD:
     repo: https://github.com/QDU-Robomaster/CMD.git
@@ -71,8 +71,8 @@ modules:
   QDU-Robomaster/HostData:
     repo: https://github.com/QDU-Robomaster/HostData.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
-    requested: null
-    resolved_ref: master
+    requested: same-or-dev
+    resolved_ref: dev
     ref_kind: branch
     commit: 7fb5d7836383e48e97993216fff158977fe85a58
   QDU-Robomaster/Motor:
@@ -120,10 +120,10 @@ modules:
   SCNU-Vanguard/NeckGimbal:
     repo: https://github.com/SCNU-Vanguard/NeckGimbal.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: dev
+    requested: same-or-dev
     resolved_ref: dev
     ref_kind: branch
-    commit: 0216d0a7d7a4363e58da80b4af8b221e0f24e8d6
+    commit: 00580b14f85a19737a90f06705b7b99db907fc32
   SCNU-Vanguard/SPVisionBridge:
     repo: https://github.com/SCNU-Vanguard/SPVisionBridge.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
@@ -141,7 +141,7 @@ modules:
   SCNU-Vanguard/VanguardDMMotor:
     repo: https://github.com/SCNU-Vanguard/VanguardDMMotor.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
+    requested: same-or-dev
     resolved_ref: dev
     ref_kind: branch
     commit: 5bb2fe01679270e7bf10ad95732d3b4e9f25d24a
@@ -169,14 +169,14 @@ modules:
   xrobot-org/SharedTopic:
     repo: https://github.com/xrobot-org/SharedTopic.git
     source: https://xrobot.work/xrobot-modules/index.yaml
-    requested: null
-    resolved_ref: master
+    requested: same-or-dev
+    resolved_ref: dev
     ref_kind: branch
     commit: 6005712610dc754e842482f52fd2c5a335f67d99
   xrobot-org/SharedTopicClient:
     repo: https://github.com/xrobot-org/SharedTopicClient.git
     source: https://xrobot.work/xrobot-modules/index.yaml
-    requested: null
-    resolved_ref: master
+    requested: same-or-dev
+    resolved_ref: dev
     ref_kind: branch
-    commit: bff1fa12b5895803d5594a6db165a086f4a59e68
+    commit: 8ffee134e2fd2f8d25b83a0cc0da841f59d8ef69
