@@ -242,7 +242,73 @@ modules:
       - motor_neck: motor_neck
       - cmd: cmd
       - task_stack_depth: 2048
-      - param: '{}'
+      - param:
+          pid_yaw_angle: '{1.0f, 12.0f, 0.0f, 0.004f, 0.0f, 10.0f, true}'
+          pid_yaw_omega: '{1.0f, 0.71f, 4.5f, 0.0f, 0.333f, 2.2f, false}'
+          pid_pit_angle: '{1.0f, 8.0f, 0.0f, 0.0f, 0.0f, 10.0f, false}'
+          pid_pit_omega: '{1.0f, 0.35f, 1.5f, 0.0f, 0.357f, 2.5f, false}'
+          pid_neck_angle: '{1.0f, 13.5f, 0.0f, 0.0f, 0.0f, 10.0f, false}'
+          pid_neck_omega: '{1.0f, 3.6f, 30.0f, 0.0f, 0.1f, 4.0f, false}'
+          neck_mit_kp: 60.0f
+          neck_mit_kd: 2.0f
+          yaw_zero: 0.0f
+          pit_zero: 0.0f
+          pit_max_angle: 0.35f
+          pit_min_angle: -0.11f
+          level_pitch: 0.058268439f
+          neck_stretch_pos: 0.0f
+          neck_shrink_pos: 0.8f
+          neck_angle_upper: 0.20f
+          neck_angle_lower: -0.23f
+          neck_pit_tolerance: 0.03f
+          yaw_center_upper: 0.131f
+          yaw_center_lower: -0.07f
+          yaw_center_rate: 3.0f
+          neck_ramp_rate: 3.0f
+          manual_yaw_rate: 3.96f
+          manual_pit_rate: 1.32f
+          ai_yaw_rate: 8.0f
+          ai_pit_rate: 2.5f
+          ai_yaw_safe_gate: 1.5708f
+          ai_ff_omega_limit: 8.0f
+          ai_ff_accel_limit: 80.0f
+          pit_imu_reverse: false
+          yaw_imu_reverse: false
+          interlock_timeout_ms: 5000U
+          pit_lc: 0.66709f
+          pit_theta: -2.7891f
+          mbc:
+            enable_pit: true
+            enable_yaw: true
+            j_pit: 0.011925f
+            j_yaw0: 0.047744f
+            j_yaw_c2: -0.029165f
+            j_yaw_s2: -0.0094769f
+            pit_kp: 484.0f
+            pit_kd: 35.2f
+            pit_wo: 35.0f
+            pit_wmax: 6.0f
+            yaw_kp: 324.0f
+            yaw_kd: 28.8f
+            yaw_wo: 30.0f
+            yaw_wmax: 8.0f
+            pit_b: 0.0f
+            pit_tc: 0.17298f
+            yaw_b: 0.022967f
+            yaw_tc: 0.10159f
+            fric_eps: 0.15f
+            pit_torque_max: 2.5f
+            yaw_torque_max: 2.2f
+            pit_yaw_acc: 0.0f
+            base_tau: 0.03f
+            coupling: true
+          gimbal_cmd_topic: "gimbal_cmd"
+          gimbal_euler_topic: "gimbal_euler"
+          gimbal_gyro_topic: "gimbal_gyro"
+          yaw_angle_topic: "yawmotor_angle"
+          pit_angle_topic: "pitchmotor_angle"
+          neck_ext_topic: "neck_extended"
+          thread_priority: LibXR::Thread::Priority::HIGH
   - module: SCNU-Vanguard/TriFricLauncher
     id: launcher
     args:

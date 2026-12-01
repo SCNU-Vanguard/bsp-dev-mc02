@@ -11,7 +11,7 @@ modules:
 - QDU-Robomaster/Chassis
 - QDU-Robomaster/PowerControl
 - QDU-Robomaster/Referee
-- SCNU-Vanguard/VanguardDMMotor@dev
+- SCNU-Vanguard/VanguardDMMotor
 - SCNU-Vanguard/G4FricMotor
 - SCNU-Vanguard/NeckGimbal@dev
 - SCNU-Vanguard/TriFricLauncher

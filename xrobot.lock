@@ -28,7 +28,7 @@ requests:
 - id: SCNU-Vanguard/TriFricLauncher
   ref: null
 - id: SCNU-Vanguard/VanguardDMMotor
-  ref: dev
+  ref: null
 - id: xrobot-org/BMI088
   ref: same-or-dev
 - id: xrobot-org/BuzzerAlarm
@@ -123,7 +123,7 @@ modules:
     requested: dev
     resolved_ref: dev
     ref_kind: branch
-    commit: 9209c7268197a617a3780c1a2611b11e89e30a99
+    commit: 0216d0a7d7a4363e58da80b4af8b221e0f24e8d6
   SCNU-Vanguard/SPVisionBridge:
     repo: https://github.com/SCNU-Vanguard/SPVisionBridge.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
@@ -141,7 +141,7 @@ modules:
   SCNU-Vanguard/VanguardDMMotor:
     repo: https://github.com/SCNU-Vanguard/VanguardDMMotor.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: dev
+    requested: null
     resolved_ref: dev
     ref_kind: branch
     commit: 5bb2fe01679270e7bf10ad95732d3b4e9f25d24a
