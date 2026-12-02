@@ -148,7 +148,7 @@ modules:
       - param:
           can_id: 5
           feedback_id: 0x15
-          reverse: true
+          reverse: false
           p_max: 3.14159265f
           v_max: 10.0f
           t_max: 10.0f
@@ -253,9 +253,9 @@ modules:
           neck_mit_kd: 2.0f
           yaw_zero: 0.0f
           pit_zero: 0.0f
-          pit_max_angle: 0.35f
-          pit_min_angle: -0.11f
-          level_pitch: 0.058268439f
+          pit_max_angle: 0.11f
+          pit_min_angle: -0.35f
+          level_pitch: -0.058268439f
           neck_stretch_pos: 0.0f
           neck_shrink_pos: 0.8f
           neck_angle_upper: 0.20f
@@ -276,14 +276,14 @@ modules:
           yaw_imu_reverse: false
           interlock_timeout_ms: 5000U
           pit_lc: 0.66709f
-          pit_theta: -2.7891f
+          pit_theta: 2.7891f
           mbc:
             enable_pit: true
             enable_yaw: true
             j_pit: 0.011925f
             j_yaw0: 0.047744f
             j_yaw_c2: -0.029165f
-            j_yaw_s2: -0.0094769f
+            j_yaw_s2: 0.0094769f
             pit_kp: 484.0f
             pit_kd: 35.2f
             pit_wo: 35.0f
