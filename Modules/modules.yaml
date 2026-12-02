@@ -2,7 +2,7 @@ xrobot: 1.0.1
 modules:
 - xrobot-org/BuzzerAlarm@same-or-dev
 - xrobot-org/BMI088@same-or-dev
-- xrobot-org/MadgwickAHRS
+- xrobot-org/TiltAHRS@same-or-dev
 - QDU-Robomaster/Motor
 - QDU-Robomaster/RMMotor
 - QDU-Robomaster/CMD

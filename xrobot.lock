@@ -33,11 +33,11 @@ requests:
   ref: same-or-dev
 - id: xrobot-org/BuzzerAlarm
   ref: same-or-dev
-- id: xrobot-org/MadgwickAHRS
-  ref: null
 - id: xrobot-org/SharedTopic
   ref: same-or-dev
 - id: xrobot-org/SharedTopicClient
+  ref: same-or-dev
+- id: xrobot-org/TiltAHRS
   ref: same-or-dev
 modules:
   QDU-Robomaster/CMD:
@@ -180,3 +180,10 @@ modules:
     resolved_ref: dev
     ref_kind: branch
     commit: 8ffee134e2fd2f8d25b83a0cc0da841f59d8ef69
+  xrobot-org/TiltAHRS:
+    repo: https://github.com/xrobot-org/TiltAHRS.git
+    source: https://xrobot.work/xrobot-modules/index.yaml
+    requested: same-or-dev
+    resolved_ref: dev
+    ref_kind: branch
+    commit: 119430a61fe2b3413a449538f78e7ffaae680fc0
