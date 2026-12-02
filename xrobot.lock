@@ -58,9 +58,9 @@ modules:
     repo: https://github.com/QDU-Robomaster/DR16.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
     requested: same-or-dev
-    resolved_ref: dev
+    resolved_ref: master
     ref_kind: branch
-    commit: 4eedae8f49954ba676db21b63370a27410d10fa4
+    commit: be77118150200228ffb8afc1ee1788613be35c85
   QDU-Robomaster/EventBinder:
     repo: https://github.com/QDU-Robomaster/EventBinder.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
@@ -121,7 +121,7 @@ modules:
     repo: https://github.com/SCNU-Vanguard/NeckGimbal.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
     requested: same-or-dev
-    resolved_ref: dev
+    resolved_ref: master
     ref_kind: branch
     commit: 90880c2bdb4d7be89a74d764b566852c8b01a7d4
   SCNU-Vanguard/SPVisionBridge:
