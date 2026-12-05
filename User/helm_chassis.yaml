@@ -17,7 +17,7 @@ modules:
     id: referee
     args:
       - uart: usart1
-      - cmd: 'nullptr'
+      - cmd: nullptr
       - param:
           task_stack_depth_uart: 2048
           baudrate: 115200
