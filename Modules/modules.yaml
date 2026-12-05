@@ -16,6 +16,13 @@ modules:
 - SCNU-Vanguard/NeckGimbal@same-or-dev
 - SCNU-Vanguard/TriFricLauncher
 - SCNU-Vanguard/SPVisionBridge
+- SCNU-Vanguard/AtomUart
+- SCNU-Vanguard/SharedTopicFDCAN
+- SCNU-Vanguard/TurtleHead
+- SCNU-Vanguard/TurtleBase
+- SCNU-Vanguard/VescMotor
+- SCNU-Vanguard/HalfHelmHead
+- SCNU-Vanguard/HalfHelmBase
 - QDU-Robomaster/HostData@same-or-dev
 - xrobot-org/SharedTopic@same-or-dev
 - xrobot-org/SharedTopicClient@same-or-dev
