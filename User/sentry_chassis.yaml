@@ -1,0 +1,192 @@
+modules:
+  - module: xrobot-org/BuzzerAlarm
+    id: buzzer
+    args:
+      - pwm: pwm_tim12_ch2
+      - alarm_freq: 1500
+      - alarm_duration: 300
+      - alarm_delay: 300
+  - module: QDU-Robomaster/CMD
+    id: cmd
+    args:
+      - mode: CMD::Mode::CMD_OP_CTRL
+      - chassis_cmd_topic_name: "chassis_cmd"
+      - gimbal_cmd_topic_name: "gimbal_cmd"
+      - launcher_cmd_topic_name: "launcher_cmd"
+  - module: QDU-Robomaster/Referee
+    id: referee
+    args:
+      - uart: usart1
+      - cmd: 'nullptr'
+      - param:
+          task_stack_depth_uart: 2048
+          baudrate: 115200
+          referee_chassis_tp_name: "chassis_ref"
+          referee_launcher_tp_name: "launcher_ref"
+          referee_robot_game_tp_name: "robot_game_ref"
+          referee_radar_tp_name: "radar_ref"
+          thread_priority_uart: LibXR::Thread::Priority::MEDIUM
+  - module: QDU-Robomaster/SuperPower
+    id: superpower
+    args:
+      - can_bus: can1
+      - chassis_ref_topic_name: "chassis_ref"
+  - module: QDU-Robomaster/PowerControl
+    id: power_control
+    args:
+      - super_power: superpower
+      - is_helm: false
+      - chassis_static_power_loss: 3.5f
+      - motor_count_3508: 4
+      - motor_count_6020: 0
+  - module: QDU-Robomaster/RMMotor
+    id: motor_wheel_0
+    args:
+      - can_bus: can1
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 0x202
+  - module: QDU-Robomaster/RMMotor
+    id: motor_wheel_1
+    args:
+      - can_bus: can1
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 0x203
+  - module: QDU-Robomaster/RMMotor
+    id: motor_wheel_2
+    args:
+      - can_bus: can1
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 0x204
+  - module: QDU-Robomaster/RMMotor
+    id: motor_wheel_3
+    args:
+      - can_bus: can1
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 0x201
+  - module: SCNU-Vanguard/VanguardDMMotor
+    id: motor_big_yaw
+    args:
+      - can_bus: can2
+      - param:
+          can_id: 0x05
+          feedback_id: 0x15
+          reverse: true
+          p_max: 12.5f
+          v_max: 30.0f
+          t_max: 10.0f
+          kp_max: 500.0f
+          kd_max: 5.0f
+          timeout_ms: 200
+  - module: QDU-Robomaster/Chassis
+    id: chassis
+    template_args:
+      - Omni
+    args:
+      - motor_wheel_0: motor_wheel_0
+      - motor_wheel_1: motor_wheel_1
+      - motor_wheel_2: motor_wheel_2
+      - motor_wheel_3: motor_wheel_3
+      - motor_steer_0: nullptr
+      - motor_steer_1: nullptr
+      - motor_steer_2: nullptr
+      - motor_steer_3: nullptr
+      - cmd: cmd
+      - power_control: power_control
+      - referee: referee
+      - task_stack_depth: 1536
+      - param:
+          chassis_param:
+            wheel_radius: 0.064f
+            wheel_to_center: 0.32f
+            gravity_height: 0.0f
+            reduction_ratio: 15.764706f
+            wheel_resistance: 0.0f
+            error_compensation: 0.0f
+            gravity: 83.692f
+            length: 0.45255f
+            width: 0.45255f
+            rotor_speed_scale: 0.95f
+            rotor_omega_min_scale: 0.55f
+            rotor_buffer_low_j: 35.0f
+            rotor_buffer_high_j: 70.0f
+            rotor_scale_lpf_alpha: 0.2f
+          pid_follow: '{1.0f, 4.5f, 0.0f, 0.0f, 0.0f, 1.2f, true}'
+          pid_velocity_x: '{1.0f, 20.0f, 0.0f, 0.0f, 0.0f, 30.0f, false}'
+          pid_velocity_y: '{1.0f, 20.0f, 0.0f, 0.0f, 0.0f, 30.0f, false}'
+          pid_omega: '{1.0f, 20.0f, 0.0f, 0.0f, 0.0f, 30.0f, false}'
+          pid_wheel_speed_0: '{1.0f, 0.3f, 0.0f, 0.0f, 0.0f, 5.0f, false}'
+          pid_wheel_speed_1: '{1.0f, 0.3f, 0.0f, 0.0f, 0.0f, 5.0f, false}'
+          pid_wheel_speed_2: '{1.0f, 0.3f, 0.0f, 0.0f, 0.0f, 5.0f, false}'
+          pid_wheel_speed_3: '{1.0f, 0.3f, 0.0f, 0.0f, 0.0f, 5.0f, false}'
+          pid_steer_angle_0: '{}'
+          pid_steer_angle_1: '{}'
+          pid_steer_angle_2: '{}'
+          pid_steer_angle_3: '{}'
+          pid_steer_speed_0: '{}'
+          pid_steer_speed_1: '{}'
+          pid_steer_speed_2: '{}'
+          pid_steer_speed_3: '{}'
+          thread_priority: LibXR::Thread::Priority::HIGH
+          chassis_cmd_topic_name: "chassis_cmd_shaped"
+          chassis_ref_topic_name: "chassis_ref"
+          gimbal_euler_topic_name: "big_yaw_euler"
+  - module: SCNU-Vanguard/TurtleBase
+    id: turtle_base
+    args:
+      - motor_big_yaw: motor_big_yaw
+      - chassis: chassis
+      - param:
+          pid_big_follow: '{1.0f, 4.0f, 0.0f, 0.0f, 0.0f, 4.0f, false}'
+          pid_big_angle: '{1.0f, 12.0f, 0.0f, 0.002f, 0.0f, 6.0f, true}'
+          pid_big_omega: '{1.0f, 1.4f, 2.0f, 0.0f, 0.5f, 4.0f, false}'
+          big_yaw_zero: 6.2915f
+          big_yaw_ratio: 4.0f
+          big_yaw_follow_sign: 1.0f
+          small_yaw_deadband: 0.03f
+          big_yaw_follow_slew: 4.0f
+          big_yaw_imu_reverse: false
+          hold_vel_tol: 0.12f
+          hold_settle_ms: 40U
+          shrink_chassis_omega_max: 4.0f
+          shrink_chassis_alpha_max: 10.0f
+          chassis_max_omega: 10.4f
+          shrink_alpha_ff: 0.12f
+          shrink_ff_limit: 1.5f
+          lock_hold_tol_angle: 1.2f
+          lock_hold_tol_vel: 4.0f
+          chassis_cmd_flip_180: true
+          ctrl_sync_timeout_ms: 100U
+          imu_timeout_ms: 50U
+          small_yaw_timeout_ms: 100U
+          ctrl_sync_topic: "sentry_ctrl_sync"
+          chassis_cmd_in_topic: "chassis_cmd"
+          chassis_cmd_out_topic: "chassis_cmd_shaped"
+          small_yaw_topic: "small_yaw_angle"
+          big_yaw_euler_topic: "big_yaw_euler"
+          big_yaw_gyro_topic: "big_yaw_gyro"
+          yaw_angle_topic: "yawmotor_angle"
+          pit_angle_topic: "pitchmotor_angle"
+          base_status_topic: "turtle_base_status"
+          task_stack_depth: 2048U
+          thread_priority: LibXR::Thread::Priority::HIGH
+  - module: SCNU-Vanguard/SharedTopicFDCAN
+    id: canfd_bridge
+    args:
+      - fdcan: fdcan3
+      - ramfs: ramfs
+      - name: "lower"
+      - tx_base_id: 0x140U
+      - rx_base_id: 0x100U
+      - tx_topics: '{{"turtle_base_status", 0, 5}, {"launcher_ref", 5, 20}, {"robot_game_ref", 6, 50}}'
+      - rx_topics: '{"sentry_ctrl_sync", "chassis_cmd", "small_yaw_angle", "big_yaw_euler", "big_yaw_gyro"}'
+      - stale_timeout_ms: 20U
+settings:
+  monitor_sleep_ms: 1000

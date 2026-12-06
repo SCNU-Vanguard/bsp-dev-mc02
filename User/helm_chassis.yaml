@@ -173,7 +173,7 @@ modules:
           max_jam_retries: 3U
           heat_per_shot: 10.0f
           heat_margin: 20.0f
-          allow_ref_offline_bench_test: false  # 正式比赛保持 false；台架无裁判系统测试时改 true
+          allow_ref_offline_bench_test: true  # 台架/离线测试允许无裁判击发；正式上场按需改 false
           ctrl_sync_timeout_ms: 20U
           ref_timeout_ms: 500U
           ctrl_sync_topic: "helm_ctrl_sync"

@@ -15,8 +15,11 @@ modules:
 - SCNU-Vanguard/G4FricMotor
 - SCNU-Vanguard/NeckGimbal@same-or-dev
 - SCNU-Vanguard/TriFricLauncher
-- SCNU-Vanguard/SPVisionBridge
+- SCNU-Vanguard/AtomUart
+- SCNU-Vanguard/AtomCan
 - SCNU-Vanguard/SharedTopicFDCAN
+- SCNU-Vanguard/TurtleHead
+- SCNU-Vanguard/TurtleBase
 - SCNU-Vanguard/VescMotor
 - SCNU-Vanguard/HalfHelmHead
 - SCNU-Vanguard/HalfHelmBase
