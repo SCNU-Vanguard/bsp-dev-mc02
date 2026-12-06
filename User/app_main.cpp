@@ -52,7 +52,7 @@ alignas(32) static uint8_t spi2_tx_buf[32] __attribute__((section(".axi_ram")));
 alignas(32) static uint8_t spi6_rx_buf[32] __attribute__((section(".ram_d3")));
 alignas(32) static uint8_t spi6_tx_buf[32] __attribute__((section(".ram_d3")));
 alignas(32) static uint8_t uart5_rx_buf[128] __attribute__((section(".axi_ram")));
-alignas(32) static uint8_t uart7_rx_buf[128] __attribute__((section(".axi_ram")));
+alignas(32) static uint8_t uart7_rx_buf[1024] __attribute__((section(".axi_ram")));
 alignas(32) static uint8_t uart7_tx_buf[128] __attribute__((section(".axi_ram")));
 alignas(32) static uint8_t usart1_rx_buf[128] __attribute__((section(".axi_ram")));
 alignas(32) static uint8_t usart1_tx_buf[128] __attribute__((section(".axi_ram")));
@@ -132,7 +132,7 @@ extern "C" void app_main(void)
   LibXR::CAN& can1 = fdcan1;
   static STM32CANFD fdcan2(&hfdcan2, 16);
   LibXR::CAN& can2 = fdcan2;
-  static STM32CANFD fdcan3(&hfdcan3, 5);
+  static STM32CANFD fdcan3(&hfdcan3, 24);
   LibXR::CAN& can3 = fdcan3;
 
   // USB OTG HS: 2 CDC
@@ -142,9 +142,9 @@ extern "C" void app_main(void)
   static USB::CDCUart usb_otg_hs_cdc(USB::Endpoint::EPNumber::EP1,
                                      USB::Endpoint::EPNumber::EP1,
                                      USB::Endpoint::EPNumber::EP2, 128, 128, 3);
-  static USB::CDCUart usb_otg_hs_cdc2(USB::Endpoint::EPNumber::EP3,
-                                      USB::Endpoint::EPNumber::EP2,
-                                      USB::Endpoint::EPNumber::EP4, 256, 256, 8);
+  static USB::CDCUart usb_otg_hs_cdc2(
+      USB::Endpoint::EPNumber::EP3, USB::Endpoint::EPNumber::EP2,
+      USB::Endpoint::EPNumber::EP4, 256, 256, 8, "XRobot AutoAim", "XRobot AutoAim");
   static STM32USBDeviceOtgHS usb_otg_hs(
       &hpcd_USB_OTG_HS, 512,
       {usb_otg_hs_ep0_out_buf, usb_otg_hs_ep1_out_buf, usb_otg_hs_ep2_out_buf},

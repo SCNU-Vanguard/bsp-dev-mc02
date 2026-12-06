@@ -1,0 +1,223 @@
+modules:
+  - module: xrobot-org/BuzzerAlarm
+    id: buzzer
+    args:
+      - pwm: pwm_tim12_ch2
+      - alarm_freq: 1500
+      - alarm_duration: 300
+      - alarm_delay: 300
+  - module: QDU-Robomaster/CMD
+    id: cmd
+    args:
+      - mode: CMD::Mode::CMD_OP_CTRL
+      - chassis_cmd_topic_name: "chassis_cmd"
+      - gimbal_cmd_topic_name: "gimbal_cmd"
+      - launcher_cmd_topic_name: "launcher_cmd"
+  - module: QDU-Robomaster/Referee
+    id: referee
+    args:
+      - uart: usart1
+      - cmd: nullptr
+      - param:
+          task_stack_depth_uart: 2048
+          baudrate: 115200
+          referee_chassis_tp_name: "chassis_ref"
+          referee_launcher_tp_name: "launcher_ref"
+          referee_robot_game_tp_name: "robot_game_ref"
+          referee_radar_tp_name: "radar_ref"
+          thread_priority_uart: LibXR::Thread::Priority::MEDIUM
+  - module: QDU-Robomaster/SuperPower
+    id: superpower
+    args:
+      - can_bus: can2
+      - chassis_ref_topic_name: "chassis_ref"
+  - module: QDU-Robomaster/PowerControl
+    id: power_control
+    args:
+      - super_power: superpower
+      - is_helm: false
+      - chassis_static_power_loss: 3.5f
+      - motor_count_3508: 4
+      - motor_count_6020: 0
+  - module: QDU-Robomaster/RMMotor
+    id: motor_drive_0
+    args:
+      - can_bus: can2
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: true
+          feedback_id: 0x201
+  - module: QDU-Robomaster/RMMotor
+    id: motor_drive_1
+    args:
+      - can_bus: can2
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 0x202
+  - module: QDU-Robomaster/RMMotor
+    id: motor_drive_2
+    args:
+      - can_bus: can2
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 0x203
+  - module: QDU-Robomaster/RMMotor
+    id: motor_drive_3
+    args:
+      - can_bus: can2
+      - param:
+          model: RMMotor::Model::MOTOR_M3508
+          reverse: false
+          feedback_id: 0x204
+  - module: QDU-Robomaster/RMMotor
+    id: motor_steer_0
+    args:
+      - can_bus: can2
+      - param:
+          model: RMMotor::Model::MOTOR_GM6020
+          reverse: false
+          feedback_id: 0x209
+  - module: QDU-Robomaster/RMMotor
+    id: motor_steer_1
+    args:
+      - can_bus: can2
+      - param:
+          model: RMMotor::Model::MOTOR_GM6020
+          reverse: false
+          feedback_id: 0x20A
+  - module: QDU-Robomaster/RMMotor
+    id: motor_feeder
+    args:
+      - can_bus: can2
+      - param:
+          model: RMMotor::Model::MOTOR_M2006
+          reverse: true
+          feedback_id: 0x207
+  - module: SCNU-Vanguard/VanguardDMMotor
+    id: motor_yaw
+    args:
+      - can_bus: can3
+      - param:
+          can_id: 0x01
+          feedback_id: 0x11
+          reverse: false
+          p_max: 3.141593f
+          v_max: 10.0f
+          t_max: 10.0f
+          kp_max: 500.0f
+          kd_max: 5.0f
+          timeout_ms: 200
+  - module: SCNU-Vanguard/HalfHelmBase
+    id: helm_base
+    args:
+      - motor_drive_0: motor_drive_0
+      - motor_drive_1: motor_drive_1
+      - motor_drive_2: motor_drive_2
+      - motor_drive_3: motor_drive_3
+      - motor_steer_0: motor_steer_0
+      - motor_steer_1: motor_steer_1
+      - motor_yaw: motor_yaw
+      - motor_feeder: motor_feeder
+      - power_control: power_control
+      - param:
+          pid_yaw_angle: '{1.0f, 10.0f, 0.0f, 0.0f, 0.0f, 16.0f, true}'
+          pid_yaw_omega: '{1.0f, 0.55f, 0.30f, 0.0f, 2.5f, 5.0f, false}'
+          yaw_mit_kp: 0.0f
+          yaw_mit_kd: 0.0f
+          yaw_torque_max: 5.0f
+          yaw_forward_zero: 1.8708f
+          yaw_follow_zero: -0.3857f
+          yaw_shrink_zero: 1.164f
+          chassis_radius: 0.280f
+          helm_wheel_radius: 0.058f
+          omni_wheel_radius: 0.065f
+          helm_reduction_ratio: 15.7647f
+          omni_reduction_ratio: 19.20321f
+          helm_zero_0: 2.3469908f
+          helm_zero_1: 5.4890432f
+          helm_mount_0: -0.78539816f
+          helm_mount_1: 2.35619449f
+          omni_mount_0: -2.35619449f
+          omni_mount_1: 0.78539816f
+          steer_flip_hyst_rad: 0.08f
+          low_speed_deadband: 0.03f
+          low_omega_deadband: 0.05f
+          follow_deadband: 0.03f
+          follow_sign: 1.0f
+          rotor_omega_rads: 5.0f
+          pid_chassis_follow: '{1.0f, 4.5f, 0.0f, 0.0f, 0.0f, 5.0f, true}'
+          pid_drive_speed: '{1.0f, 0.005f, 0.001f, 0.0f, 0.2f, 1.0f, false}'
+          pid_steer_angle: '{1.0f, 12.0f, 0.0f, 0.0f, 0.0f, 20.0f, true}'
+          pid_steer_omega: '{1.0f, 0.045f, 0.0f, 0.0f, 0.0f, 1.0f, false}'
+          offline_power_limit_w: 80.0f
+          power_buffer_target_j: 35.0f
+          power_buffer_gain: 1.0f
+          cap_boost_power_w: 25.0f
+          cap_boost_min_ratio: 0.15f
+          pid_trig_speed: '{1.0f, 0.008f, 0.0128f, 0.0f, 4.6875f, 0.9f, false}'
+          pid_trig_angle: '{1.0f, 10.0f, 0.0f, 0.0f, 0.0f, 12.0f, false}'
+          trig_reduction_ratio: 36.0f
+          bullets_per_rev: 8U
+          fire_rate_ramp: 20.0f
+          stop_brake_curr_norm: 0.3f
+          stop_release_rotor_rpm: 36.0f
+          jam_curr_norm_threshold: 0.88f
+          jam_torque_threshold: 0.027f
+          jam_confirm_ms: 300U
+          jam_process_ms: 1000U
+          jam_motion_reset_rad: 0.314159f
+          jam_back_angle_rad: 0.261799f
+          jam_arrive_rad: 0.5f
+          max_jam_retries: 3U
+          heat_per_shot: 10.0f
+          heat_margin: 20.0f
+          allow_ref_offline_bench_test: true  # 台架/离线测试允许无裁判击发；正式上场按需改 false
+          ctrl_sync_timeout_ms: 20U
+          ref_timeout_ms: 500U
+          ctrl_sync_topic: "helm_ctrl_sync"
+          base_status_topic: "helm_base_status"
+          chassis_ref_topic: "chassis_ref"
+          launcher_ref_topic: "launcher_ref"
+          robot_game_ref_topic: "robot_game_ref"
+          task_stack_depth: 2048U
+          thread_priority: LibXR::Thread::Priority::HIGH
+          mbc:
+            enable_pit: false
+            enable_yaw: true
+            j_pit: 0.006567f
+            j_yaw0: 0.015774f
+            j_yaw_c2: 0.000703f
+            j_yaw_s2: -0.003035f
+            pit_kp: 324.0f
+            pit_kd: 28.8f
+            pit_wo: 30.0f
+            pit_wmax: 8.0f
+            yaw_kp: 400.0f
+            yaw_kd: 32.0f
+            yaw_wo: 30.0f
+            yaw_wmax: 10.0f
+            pit_b: 0.00733f
+            pit_tc: 0.0f
+            yaw_b: 0.02312f
+            yaw_tc: 0.0f
+            fric_eps: 0.15f
+            pit_torque_max: 2.0f
+            yaw_torque_max: 5.0f
+            pit_yaw_acc: 0.0f
+            base_tau: 0.0f
+            coupling: false
+  - module: SCNU-Vanguard/SharedTopicFDCAN
+    id: canfd_bridge
+    args:
+      - fdcan: fdcan1
+      - ramfs: ramfs
+      - name: "lower"
+      - tx_base_id: 0x140U
+      - rx_base_id: 0x100U
+      - tx_topics: '{{"helm_base_status", 0, 5}}'
+      - rx_topics: '{"helm_ctrl_sync"}'
+      - stale_timeout_ms: 20U
+settings:
+  monitor_sleep_ms: 1000
