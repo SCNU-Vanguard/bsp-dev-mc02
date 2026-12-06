@@ -4,7 +4,7 @@ requests:
 - id: QDU-Robomaster/Chassis
   ref: null
 - id: QDU-Robomaster/CMD
-  ref: null
+  ref: same-or-dev
 - id: QDU-Robomaster/DR16
   ref: same-or-dev
 - id: QDU-Robomaster/EventBinder
@@ -16,31 +16,33 @@ requests:
 - id: QDU-Robomaster/PowerControl
   ref: null
 - id: QDU-Robomaster/Referee
-  ref: null
+  ref: same-or-dev
 - id: QDU-Robomaster/RMMotor
   ref: null
+- id: SCNU-Vanguard/AtomCan
+  ref: same-or-dev
+- id: SCNU-Vanguard/AtomUart
+  ref: same-or-dev
 - id: SCNU-Vanguard/G4FricMotor
-  ref: null
+  ref: same-or-dev
 - id: SCNU-Vanguard/HalfHelmBase
-  ref: null
+  ref: same-or-dev
 - id: SCNU-Vanguard/HalfHelmHead
-  ref: null
+  ref: same-or-dev
 - id: SCNU-Vanguard/NeckGimbal
   ref: same-or-dev
 - id: SCNU-Vanguard/SharedTopicFDCAN
-  ref: null
+  ref: same-or-dev
 - id: SCNU-Vanguard/TriFricLauncher
-  ref: null
+  ref: same-or-dev
+- id: SCNU-Vanguard/TurtleBase
+  ref: same-or-dev
+- id: SCNU-Vanguard/TurtleHead
+  ref: same-or-dev
 - id: SCNU-Vanguard/VanguardDMMotor
   ref: same-or-dev
 - id: SCNU-Vanguard/VescMotor
-  ref: null
-- id: SCNU-Vanguard/AtomUart
-  ref: null
-- id: SCNU-Vanguard/TurtleBase
-  ref: null
-- id: SCNU-Vanguard/TurtleHead
-  ref: null
+  ref: same-or-dev
 - id: xrobot-org/BMI088
   ref: same-or-dev
 - id: xrobot-org/BuzzerAlarm
@@ -51,16 +53,14 @@ requests:
   ref: same-or-dev
 - id: xrobot-org/TiltAHRS
   ref: same-or-dev
-- id: SCNU-Vanguard/AtomCan
-  ref: null
 modules:
   QDU-Robomaster/CMD:
     repo: https://github.com/QDU-Robomaster/CMD.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
-    requested: null
+    requested: same-or-dev
     resolved_ref: master
     ref_kind: branch
-    commit: 470c5210b3a4cc4d6475a4841cf78431c1dcf9e6
+    commit: 868d3b292e942fb7296aa8deb5a7e3fc78cafb96
   QDU-Robomaster/Chassis:
     repo: https://github.com/QDU-Robomaster/Chassis.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
@@ -72,9 +72,9 @@ modules:
     repo: https://github.com/QDU-Robomaster/DR16.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
     requested: same-or-dev
-    resolved_ref: dev
+    resolved_ref: master
     ref_kind: branch
-    commit: b40febef0129e40737a0e4c5f47036f801500d0c
+    commit: 4f5645e0ea6039736305ee139edcbfe284e9f5e4
   QDU-Robomaster/EventBinder:
     repo: https://github.com/QDU-Robomaster/EventBinder.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
@@ -86,9 +86,9 @@ modules:
     repo: https://github.com/QDU-Robomaster/HostData.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
     requested: same-or-dev
-    resolved_ref: dev
+    resolved_ref: master
     ref_kind: branch
-    commit: c432ceaeb3019bf6ee079006289f2ac32465aa89
+    commit: 73f63c5e74c172e997a3d6f9857461d31a39c14b
   QDU-Robomaster/Motor:
     repo: https://github.com/QDU-Robomaster/Motor.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
@@ -116,7 +116,7 @@ modules:
     requested: same-or-dev
     resolved_ref: master
     ref_kind: branch
-    commit: 20c00811399996c6b07a07d0b16fd0bf4c293b25
+    commit: 70969194bc9a10f4f818d8e5bc029b6bb7f7a63f
   QDU-Robomaster/SuperPower:
     repo: https://github.com/QDU-Robomaster/SuperPower.git
     source: https://qdu-robomaster.github.io/qdu-future-modules/index.yaml
@@ -124,25 +124,39 @@ modules:
     resolved_ref: master
     ref_kind: branch
     commit: aaa8db0d379874d1f90dfcfde1d4b0bbb9d9a05a
+  SCNU-Vanguard/AtomCan:
+    repo: https://github.com/SCNU-Vanguard/AtomCan.git
+    source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
+    requested: same-or-dev
+    resolved_ref: master
+    ref_kind: branch
+    commit: 6cccf629cdb3da80b36671d032d4e051edfb4c70
+  SCNU-Vanguard/AtomUart:
+    repo: https://github.com/SCNU-Vanguard/AtomUart.git
+    source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
+    requested: same-or-dev
+    resolved_ref: master
+    ref_kind: branch
+    commit: 4947b24a0fe0f4cd5675bbe367e40baba2d9fc81
   SCNU-Vanguard/G4FricMotor:
     repo: https://github.com/SCNU-Vanguard/G4FricMotor.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
+    requested: same-or-dev
+    resolved_ref: master
     ref_kind: branch
-    commit: 12605fb19edd719f068b81d8986894dc169ceb93
+    commit: ebd7bb7f2a4b704487b278abde4d36976ec4b905
   SCNU-Vanguard/HalfHelmBase:
     repo: https://github.com/SCNU-Vanguard/HalfHelmBase.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
+    requested: same-or-dev
+    resolved_ref: master
     ref_kind: branch
     commit: 4f59b4d5146056bb011b9ada878b8a601f377363
   SCNU-Vanguard/HalfHelmHead:
     repo: https://github.com/SCNU-Vanguard/HalfHelmHead.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
+    requested: same-or-dev
+    resolved_ref: master
     ref_kind: branch
     commit: 95b5300b9653a1904f5210a4be875f5e1d0b4134
   SCNU-Vanguard/NeckGimbal:
@@ -151,61 +165,54 @@ modules:
     requested: same-or-dev
     resolved_ref: master
     ref_kind: branch
-    commit: 88f585055905c9c5815fe803eb8d0bb948fb06e5
+    commit: 0a4e6716ee5cd1577e730c105810c9deea9592a6
   SCNU-Vanguard/SharedTopicFDCAN:
     repo: https://github.com/SCNU-Vanguard/SharedTopicFDCAN.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
+    requested: same-or-dev
+    resolved_ref: master
     ref_kind: branch
     commit: 3e57b8eec42e256f2181dfe0e63412c741e4121b
   SCNU-Vanguard/TriFricLauncher:
     repo: https://github.com/SCNU-Vanguard/TriFricLauncher.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
-    ref_kind: branch
-    commit: 1f0ab990201b5e2b348b2e3492f6840ccc30081b
-  SCNU-Vanguard/VanguardDMMotor:
-    repo: https://github.com/SCNU-Vanguard/VanguardDMMotor.git
-    source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
     requested: same-or-dev
-    resolved_ref: dev
+    resolved_ref: master
     ref_kind: branch
-    commit: 4eb0ca23125a701568e26639f18264d0b2f9437e
-  SCNU-Vanguard/VescMotor:
-    repo: https://github.com/SCNU-Vanguard/VescMotor.git
-    source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
-    ref_kind: branch
-    commit: 93358ca24a44bd932c1b3bc8f51c9113da03dcdf
-  SCNU-Vanguard/AtomUart:
-    repo: https://github.com/SCNU-Vanguard/AtomUart.git
-    source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
-    ref_kind: branch
-    commit: 4947b24a0fe0f4cd5675bbe367e40baba2d9fc81
+    commit: 17f6fec8c6b1ccd916b4b7d1458435805c142cfc
   SCNU-Vanguard/TurtleBase:
     repo: https://github.com/SCNU-Vanguard/TurtleBase.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
+    requested: same-or-dev
+    resolved_ref: master
     ref_kind: branch
     commit: a713b6fe474b2a1e02a794280c1e137f60be3032
   SCNU-Vanguard/TurtleHead:
     repo: https://github.com/SCNU-Vanguard/TurtleHead.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
+    requested: same-or-dev
+    resolved_ref: master
     ref_kind: branch
-    commit: 83b9aea84289cd3eb3462f5e2995ee02b68888d4
+    commit: 40e1f6bb37f06539458ff6240194aea1175aeffd
+  SCNU-Vanguard/VanguardDMMotor:
+    repo: https://github.com/SCNU-Vanguard/VanguardDMMotor.git
+    source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
+    requested: same-or-dev
+    resolved_ref: master
+    ref_kind: branch
+    commit: 1d1dbcc246d6ef53d68b26412fc785eabf705e8f
+  SCNU-Vanguard/VescMotor:
+    repo: https://github.com/SCNU-Vanguard/VescMotor.git
+    source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
+    requested: same-or-dev
+    resolved_ref: master
+    ref_kind: branch
+    commit: 93358ca24a44bd932c1b3bc8f51c9113da03dcdf
   xrobot-org/BMI088:
     repo: https://github.com/xrobot-org/BMI088.git
     source: https://xrobot.work/xrobot-modules/index.yaml
     requested: same-or-dev
-    resolved_ref: dev
+    resolved_ref: master
     ref_kind: branch
     commit: e4e64d705f5b61685e629a91e123ad2febe75fc7
   xrobot-org/BuzzerAlarm:
@@ -218,7 +225,7 @@ modules:
   xrobot-org/MadgwickAHRS:
     repo: https://github.com/xrobot-org/MadgwickAHRS
     source: https://xrobot.work/xrobot-modules/index.yaml
-    requested: null
+    requested: same-or-dev
     resolved_ref: master
     ref_kind: branch
     commit: e98a223b84e44ca8718fe8e68b4b63577ec70499
@@ -226,28 +233,20 @@ modules:
     repo: https://github.com/xrobot-org/SharedTopic.git
     source: https://xrobot.work/xrobot-modules/index.yaml
     requested: same-or-dev
-    resolved_ref: dev
+    resolved_ref: master
     ref_kind: branch
     commit: 6005712610dc754e842482f52fd2c5a335f67d99
   xrobot-org/SharedTopicClient:
     repo: https://github.com/xrobot-org/SharedTopicClient.git
     source: https://xrobot.work/xrobot-modules/index.yaml
     requested: same-or-dev
-    resolved_ref: dev
+    resolved_ref: master
     ref_kind: branch
-    commit: 8ffee134e2fd2f8d25b83a0cc0da841f59d8ef69
+    commit: bff1fa12b5895803d5594a6db165a086f4a59e68
   xrobot-org/TiltAHRS:
     repo: https://github.com/xrobot-org/TiltAHRS.git
     source: https://xrobot.work/xrobot-modules/index.yaml
     requested: same-or-dev
-    resolved_ref: dev
+    resolved_ref: master
     ref_kind: branch
     commit: 119430a61fe2b3413a449538f78e7ffaae680fc0
-
-  SCNU-Vanguard/AtomCan:
-    repo: https://github.com/SCNU-Vanguard/AtomCan.git
-    source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
-    requested: null
-    resolved_ref: dev
-    ref_kind: branch
-    commit: 6cccf629cdb3da80b36671d032d4e051edfb4c70
