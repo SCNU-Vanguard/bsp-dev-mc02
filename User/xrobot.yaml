@@ -292,14 +292,14 @@ modules:
             pit_kd: 32.0f
             pit_wo: 35.0f
             pit_wmax: 6.0f
-            yaw_kp: 324.0f
-            yaw_kd: 28.8f
-            yaw_wo: 30.0f
+            yaw_kp: 144.0f
+            yaw_kd: 21.6f
+            yaw_wo: 15.0f
             yaw_wmax: 8.0f
             pit_b: 0.0f
             pit_tc: 0.0f
             yaw_b: 0.022967f
-            yaw_tc: 0.10159f
+            yaw_tc: 0.0f
             fric_eps: 0.15f
             pit_torque_max: 2.5f
             yaw_torque_max: 2.2f
