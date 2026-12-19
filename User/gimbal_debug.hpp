@@ -46,10 +46,23 @@ inline volatile uint32_t dbg_motor_neck_online = 0U;
 inline volatile uint32_t dbg_fric_0_online = 0U;
 inline volatile uint32_t dbg_fric_1_online = 0U;
 inline volatile uint32_t dbg_fric_2_online = 0U;
+inline volatile float dbg_pitch_error_rad = 0.0f;
+inline volatile float dbg_pitch_fb_torque_nm = 0.0f;
+inline volatile float dbg_pitch_eso_torque_nm = 0.0f;
+inline volatile float dbg_pitch_out_torque_nm = 0.0f;
 }
 
 namespace GimbalDebug
 {
+inline void CapturePitchControl(float error_rad, float fb_torque_nm, float eso_torque_nm,
+                                float out_torque_nm)
+{
+  dbg_pitch_error_rad = error_rad;
+  dbg_pitch_fb_torque_nm = fb_torque_nm;
+  dbg_pitch_eso_torque_nm = eso_torque_nm;
+  dbg_pitch_out_torque_nm = out_torque_nm;
+}
+
 inline void CaptureMotorOnline(bool pit_online, bool neck_online)
 {
   dbg_motor_pit_online = pit_online ? 1U : 0U;

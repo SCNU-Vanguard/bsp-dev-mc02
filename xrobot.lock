@@ -149,14 +149,14 @@ modules:
     requested: same-or-dev
     resolved_ref: master
     ref_kind: branch
-    commit: 09b1ab768436048e51695f73a61fdd481f7aa960
+    commit: 9938809df50d85a72720229cacbc4e2bba0c3682
   SCNU-Vanguard/NeckGimbal:
     repo: https://github.com/SCNU-Vanguard/NeckGimbal.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
     requested: half-helm-eso
     resolved_ref: half-helm-eso
     ref_kind: branch
-    commit: daedb77dade74fa7df4e01783414d7f81f68a5b3
+    commit: 5a03624003329db5d99aaed94673b34a33c00b77
   SCNU-Vanguard/SharedTopicFDCAN:
     repo: https://github.com/SCNU-Vanguard/SharedTopicFDCAN.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
