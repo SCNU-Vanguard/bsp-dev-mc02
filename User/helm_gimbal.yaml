@@ -150,7 +150,7 @@ modules:
           yaw_lay_tol: 0.12f
           check_yaw_align_on_lay: true
           manual_yaw_rate: 3.0f
-          manual_pit_rate: 1.5f
+          manual_pit_rate: -1.5f  # 右摇杆 Pitch 上下反向（仅影响手动积分路径，不影响自瞄与 IMU 极性）
           ai_yaw_rate: 6.0f
           ai_pit_rate: 3.0f
           ai_yaw_safe_gate: 1.5708f
@@ -188,8 +188,8 @@ modules:
             j_yaw0: 0.015774f
             j_yaw_c2: 0.000703f
             j_yaw_s2: -0.003035f
-            pit_kp: 324.0f
-            pit_kd: 28.8f
+            pit_kp: 484.0f
+            pit_kd: 35.2f
             pit_wo: 30.0f
             pit_wmax: 8.0f
             yaw_kp: 400.0f
