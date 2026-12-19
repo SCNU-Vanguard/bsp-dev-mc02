@@ -41,6 +41,15 @@ inline volatile float dbg_chassis_drive_0_target_rad_s = 0.0f;
 inline volatile float dbg_chassis_drive_1_target_rad_s = 0.0f;
 inline volatile float dbg_chassis_drive_2_target_rad_s = 0.0f;
 inline volatile float dbg_chassis_drive_3_target_rad_s = 0.0f;
+inline volatile uint32_t dbg_motor_drive_0_online = 0U;
+inline volatile uint32_t dbg_motor_drive_1_online = 0U;
+inline volatile uint32_t dbg_motor_drive_2_online = 0U;
+inline volatile uint32_t dbg_motor_drive_3_online = 0U;
+inline volatile uint32_t dbg_motor_steer_0_online = 0U;
+inline volatile uint32_t dbg_motor_steer_1_online = 0U;
+inline volatile uint32_t dbg_motor_yaw_online = 0U;
+inline volatile uint32_t dbg_motor_yaw_healthy = 0U;
+inline volatile uint32_t dbg_motor_feeder_online = 0U;
 }
 
 namespace ChassisDebug
@@ -111,5 +120,19 @@ inline void CaptureDrive(bool active, bool moving, float vw, const float (&targe
   dbg_chassis_drive_2_target_rad_s = targets[2];
   dbg_chassis_drive_3_target_rad_s = targets[3];
   dbg_chassis_active = active;
+}
+
+inline void CaptureMotorOnline(const bool (&drive_ok)[4], const bool (&steer_ok)[2],
+                               bool yaw_ok, bool yaw_healthy, bool feeder_online)
+{
+  dbg_motor_drive_0_online = drive_ok[0] ? 1U : 0U;
+  dbg_motor_drive_1_online = drive_ok[1] ? 1U : 0U;
+  dbg_motor_drive_2_online = drive_ok[2] ? 1U : 0U;
+  dbg_motor_drive_3_online = drive_ok[3] ? 1U : 0U;
+  dbg_motor_steer_0_online = steer_ok[0] ? 1U : 0U;
+  dbg_motor_steer_1_online = steer_ok[1] ? 1U : 0U;
+  dbg_motor_yaw_online = yaw_ok ? 1U : 0U;
+  dbg_motor_yaw_healthy = yaw_healthy ? 1U : 0U;
+  dbg_motor_feeder_online = feeder_online ? 1U : 0U;
 }
 }  // namespace ChassisDebug

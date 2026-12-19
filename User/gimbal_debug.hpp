@@ -38,10 +38,31 @@ inline volatile uint32_t dbg_sync_imu_valid = 0U;
 inline volatile uint32_t dbg_sync_follow_allow = 0U;
 inline volatile uint32_t dbg_sync_yaw_lock_rel = 0U;
 inline volatile uint32_t dbg_base_age_ms = 0xFFFFFFFFU;
+inline volatile uint32_t dbg_base_flags = 0U;
+inline volatile uint32_t dbg_base_yaw_online = 0U;
+inline volatile uint32_t dbg_base_feeder_online = 0U;
+inline volatile uint32_t dbg_motor_pit_online = 0U;
+inline volatile uint32_t dbg_motor_neck_online = 0U;
+inline volatile uint32_t dbg_fric_0_online = 0U;
+inline volatile uint32_t dbg_fric_1_online = 0U;
+inline volatile uint32_t dbg_fric_2_online = 0U;
 }
 
 namespace GimbalDebug
 {
+inline void CaptureMotorOnline(bool pit_online, bool neck_online)
+{
+  dbg_motor_pit_online = pit_online ? 1U : 0U;
+  dbg_motor_neck_online = neck_online ? 1U : 0U;
+}
+
+inline void CaptureFricOnline(const bool (&fric_online)[3])
+{
+  dbg_fric_0_online = fric_online[0] ? 1U : 0U;
+  dbg_fric_1_online = fric_online[1] ? 1U : 0U;
+  dbg_fric_2_online = fric_online[2] ? 1U : 0U;
+}
+
 inline void Sample(void*)
 {
   using Vector3 = Eigen::Matrix<float, 3, 1>;
@@ -128,6 +149,11 @@ inline void Sample(void*)
         last_boot_id = value.base_boot_id;
         last_status_seq = value.status_seq;
         last_base_ms = now_ms;
+        dbg_base_flags = value.flags;
+        dbg_base_yaw_online =
+            (value.flags & HelmInfantry::HelmBaseStatus::FLAG_YAW_ONLINE) != 0U ? 1U : 0U;
+        dbg_base_feeder_online =
+            (value.flags & HelmInfantry::HelmBaseStatus::FLAG_FEEDER_ONLINE) != 0U ? 1U : 0U;
         yaw_online = (value.flags & HelmInfantry::HelmBaseStatus::FLAG_YAW_ONLINE) != 0U &&
                      std::isfinite(value.yaw_motor_pos_rad);
         if (yaw_online)
