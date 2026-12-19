@@ -142,7 +142,7 @@ modules:
     requested: half-helm-eso
     resolved_ref: half-helm-eso
     ref_kind: branch
-    commit: fba375b76e798f535abd0cff42be9ef4599f68fe
+    commit: bd11a9230f2984416f3d938090d1294aa9a79ce7
   SCNU-Vanguard/HalfHelmHead:
     repo: https://github.com/SCNU-Vanguard/HalfHelmHead.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
