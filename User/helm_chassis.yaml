@@ -161,7 +161,7 @@ modules:
           pid_trig_angle: '{1.0f, 10.0f, 0.0f, 0.0f, 0.0f, 12.0f, false}'
           trig_reduction_ratio: 36.0f
           bullets_per_rev: 8U
-          fire_rate_ramp: 20.0f
+          fire_rate_ramp: 400.0f  # Stage 5.2: 提速匹配小陀螺 30-50ms 窄开火窗口，消除斜坡清零滞后
           stop_brake_curr_norm: 0.3f
           stop_release_rotor_rpm: 36.0f
           jam_curr_norm_threshold: 0.88f
