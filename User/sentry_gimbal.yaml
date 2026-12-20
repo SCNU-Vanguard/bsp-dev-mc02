@@ -225,6 +225,7 @@ modules:
             coupling: false
             yaw_eso_gain: 1.0f
             yaw_eso_max: 'std::numeric_limits<float>::max()'
+            pit_eso_torque_max: 'std::numeric_limits<float>::max()'
           fric_target_rpm: 8000.0f
           fric_rpm_tol: 1200.0f
           fric_ready_ms: 2500U

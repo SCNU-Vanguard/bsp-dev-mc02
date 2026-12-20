@@ -308,6 +308,7 @@ modules:
             coupling: true
             yaw_eso_gain: 1.0f
             yaw_eso_max: 'std::numeric_limits<float>::max()'
+            pit_eso_torque_max: 'std::numeric_limits<float>::max()'
           gimbal_cmd_topic: "gimbal_cmd"
           gimbal_euler_topic: "gimbal_euler"
           gimbal_gyro_topic: "gimbal_gyro"

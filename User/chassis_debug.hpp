@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 // Lower-board Debug only. EmberProbe reads these scalars directly from RAM.
@@ -50,6 +51,27 @@ inline volatile uint32_t dbg_motor_steer_1_online = 0U;
 inline volatile uint32_t dbg_motor_yaw_online = 0U;
 inline volatile uint32_t dbg_motor_yaw_healthy = 0U;
 inline volatile uint32_t dbg_motor_feeder_online = 0U;
+
+// Feeder telemetry / 拨弹盘遥测
+inline volatile float dbg_feeder_target_rpm = 0.0f;   // 速度环目标 (电机转子 RPM)
+inline volatile float dbg_feeder_actual_rpm = 0.0f;   // 电机反馈 (电机转子 RPM)
+inline volatile float dbg_feeder_command_norm = 0.0f; // 最近一次正常/退弹/单发分支的归一化电流指令
+inline volatile float dbg_feeder_torque_nm = 0.0f;    // 电机反馈力矩 (N·m)
+inline volatile float dbg_feeder_temp_c = 0.0f;       // 电机温度 (°C)
+inline volatile float dbg_feeder_total_angle_rad = 0.0f; // 解缠绕累计角度 (rad)
+inline volatile float dbg_feeder_virtual_heat = 0.0f;    // 本地估算虚拟热量
+inline volatile float dbg_feeder_heat_limit = 0.0f;      // 当前热量上限
+inline volatile float dbg_feeder_heat_reserve = 0.0f;    // 剩余热量余量
+inline volatile float dbg_feeder_fire_rate_hz = 0.0f;    // 斜坡限速后的射频 (Hz)
+inline volatile uint32_t dbg_feeder_bullet_count = 0U;   // 估算累计发弹数
+inline volatile uint32_t dbg_feeder_jam_state = 0U;      // 卡弹状态机: 0 NORMAL, 1 SUSPECT, 2 CONFIRM, 3 PROCESS, 4 FAULT_LATCHED
+inline volatile uint32_t dbg_feeder_jam_retries = 0U;    // 连续退弹重试次数
+inline volatile uint32_t dbg_feeder_overheated = 0U;     // 1 = 热量门控关闭
+inline volatile uint32_t dbg_feeder_braking = 0U;        // 1 = 停火主动刹车
+inline volatile uint32_t dbg_feeder_single_step = 0U;    // 1 = 单发步进进行中
+inline volatile uint32_t dbg_feeder_waiting_release = 0U; // 1 = 等待扳机释放重武装
+inline volatile uint32_t dbg_feeder_motor_state = 0U;    // 电机反馈 state
+inline volatile uint32_t dbg_feeder_motor_error = 0U;    // 电机反馈 error_id
 }
 
 namespace ChassisDebug
@@ -134,5 +156,39 @@ inline void CaptureMotorOnline(const bool (&drive_ok)[4], const bool (&steer_ok)
   dbg_motor_yaw_online = yaw_ok ? 1U : 0U;
   dbg_motor_yaw_healthy = yaw_healthy ? 1U : 0U;
   dbg_motor_feeder_online = feeder_online ? 1U : 0U;
+}
+
+inline void CaptureFeeder(float target_rotor_omega_rad_s, float actual_rotor_omega_rad_s,
+                          float command_norm, float torque_nm, float temp_c,
+                          float total_angle_rad, float virtual_heat, float heat_limit,
+                          float heat_reserve, float fire_rate_hz, uint32_t bullet_count,
+                          uint32_t jam_state, uint32_t jam_retries, bool overheated,
+                          bool braking, bool single_step, bool waiting_release,
+                          uint8_t motor_state, uint8_t motor_error_id)
+{
+  constexpr float kRadPerSecToRpm = 60.0f / 6.283185307179586f;
+  dbg_feeder_target_rpm =
+      std::isfinite(target_rotor_omega_rad_s) ? target_rotor_omega_rad_s * kRadPerSecToRpm
+                                               : 0.0f;
+  dbg_feeder_actual_rpm =
+      std::isfinite(actual_rotor_omega_rad_s) ? actual_rotor_omega_rad_s * kRadPerSecToRpm
+                                               : 0.0f;
+  dbg_feeder_command_norm = command_norm;
+  dbg_feeder_torque_nm = torque_nm;
+  dbg_feeder_temp_c = temp_c;
+  dbg_feeder_total_angle_rad = total_angle_rad;
+  dbg_feeder_virtual_heat = virtual_heat;
+  dbg_feeder_heat_limit = heat_limit;
+  dbg_feeder_heat_reserve = heat_reserve;
+  dbg_feeder_fire_rate_hz = fire_rate_hz;
+  dbg_feeder_bullet_count = bullet_count;
+  dbg_feeder_jam_state = jam_state;
+  dbg_feeder_jam_retries = jam_retries;
+  dbg_feeder_overheated = overheated ? 1U : 0U;
+  dbg_feeder_braking = braking ? 1U : 0U;
+  dbg_feeder_single_step = single_step ? 1U : 0U;
+  dbg_feeder_waiting_release = waiting_release ? 1U : 0U;
+  dbg_feeder_motor_state = static_cast<uint32_t>(motor_state);
+  dbg_feeder_motor_error = static_cast<uint32_t>(motor_error_id);
 }
 }  // namespace ChassisDebug
