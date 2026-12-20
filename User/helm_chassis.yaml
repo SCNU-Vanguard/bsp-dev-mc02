@@ -196,8 +196,8 @@ modules:
             pit_kd: 28.8f
             pit_wo: 30.0f
             pit_wmax: 8.0f
-            yaw_kp: 800.0f
-            yaw_kd: 32.0f
+            yaw_kp: 700.0f
+            yaw_kd: 37.0f
             yaw_wo: 18.0f
             yaw_wmax: 10.0f
             pit_b: 0.00733f
