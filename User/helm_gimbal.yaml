@@ -188,11 +188,11 @@ modules:
             j_yaw0: 0.015774f
             j_yaw_c2: 0.000703f
             j_yaw_s2: -0.003035f
-            pit_kp: 600.0f
-            pit_kd: 39.0f
+            pit_kp: 750.0f
+            pit_kd: 35.2f
             pit_wo: 30.0f
             pit_wmax: 8.0f
-            yaw_kp: 500.0f
+            yaw_kp: 400.0f
             yaw_kd: 32.0f
             yaw_wo: 30.0f
             yaw_wmax: 10.0f
@@ -208,7 +208,7 @@ modules:
             coupling: false
             yaw_eso_gain: 1.0f
             yaw_eso_max: 'std::numeric_limits<float>::max()'
-            pit_eso_torque_max: 0.75f
+            pit_eso_torque_max: 'std::numeric_limits<float>::max()'
   - module: SCNU-Vanguard/SharedTopicFDCAN
     id: canfd_bridge
     args:
