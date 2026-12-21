@@ -196,8 +196,8 @@ modules:
             pit_kd: 28.8f
             pit_wo: 30.0f
             pit_wmax: 8.0f
-            yaw_kp: 700.0f
-            yaw_kd: 37.0f
+            yaw_kp: 400.0f
+            yaw_kd: 32.0f
             yaw_wo: 18.0f
             yaw_wmax: 10.0f
             pit_b: 0.00733f
@@ -210,8 +210,8 @@ modules:
             pit_yaw_acc: 0.0f
             base_tau: 0.0f
             coupling: false
-            yaw_eso_gain: 0.0f  # 0 仅观测，不进行 ESO 补偿
-            yaw_eso_max: 5.0f  # 比例缩放后对称限幅 (rad/s²) (~0.08 N·m)
+            yaw_eso_gain: 1.0f  # 回退至 Stage 5.9 已验收 ESO 基线，消除动态跟随滞后与静摩擦死区
+            yaw_eso_max: 35.0f  # 比例缩放后对称限幅 (rad/s²) (~0.55 N·m)
             pit_eso_torque_max: 'std::numeric_limits<float>::max()'  # 下板 enable_pit=false，保持与 GimbalMbc::Param 默认值一致
   - module: SCNU-Vanguard/SharedTopicFDCAN
     id: canfd_bridge
