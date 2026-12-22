@@ -66,7 +66,7 @@ modules:
     id: cmd
     args:
       - mode: CMD::Mode::CMD_OP_CTRL
-      - chassis_cmd_topic_name: "chassis_cmd"
+      - chassis_cmd_topic_name: "chassis_cmd_rc"
       - gimbal_cmd_topic_name: "gimbal_cmd"
       - launcher_cmd_topic_name: "launcher_cmd"
   - module: QDU-Robomaster/DR16
@@ -77,6 +77,7 @@ modules:
       - param:
           task_stack_depth_uart: 2048
           thread_priority_uart: LibXR::Thread::Priority::HIGH
+          wheel_controls_chassis: true
   - module: QDU-Robomaster/RMMotor
     id: motor_small_yaw
     args:
@@ -133,6 +134,13 @@ modules:
           model: RMMotor::Model::MOTOR_M2006
           reverse: false
           feedback_id: 0x206
+  - module: QDU-Robomaster/HostData
+    id: hostdata
+    args:
+      - cmd: cmd
+      - host_gimbal_topic_name: "target_euler"
+      - host_chassis_data_topic_name: "chassis_data"
+      - host_fire_topic_name: "fire_notify"
   - module: SCNU-Vanguard/TurtleHead
     id: turtle_head
     args:
@@ -143,8 +151,8 @@ modules:
       - motor_feeder: motor_feeder
       - cmd: cmd
       - param:
-          pid_yaw_angle: '{1.0f, 13.5f, 0.0f, 0.004f, 0.0f, 10.0f, true}'
-          pid_yaw_omega: '{1.0f, 0.85f, 5.0f, 0.0f, 0.333f, 2.2f, false}'
+          pid_yaw_angle: '{1.0f, 28.0f, 0.0f, 0.004f, 0.0f, 10.0f, true}'
+          pid_yaw_omega: '{1.0f, 0.98f, 10.0f, 0.0f, 1.00f, 2.2f, false}'
           pid_pit_angle: '{1.0f, 14.0f, 0.0f, 0.0f, 0.0f, 10.0f, false}'
           pid_pit_omega: '{1.0f, 0.52f, 2.5f, 0.0f, 0.357f, 2.5f, false}'
           pid_neck_angle: '{1.0f, 8.0f, 0.0f, 0.0f, 0.0f, 10.0f, false}'
@@ -153,7 +161,7 @@ modules:
           neck_mit_kd: 1.8f
           small_yaw_zero: 3.6862f
           small_yaw_min_rel: -1.68f
-          small_yaw_max_rel: 1.12f
+          small_yaw_max_rel: 0.72f
           small_yaw_shrink_rel: -1.5639f
           small_yaw_center_tol: 0.04f
           shrink_yaw_omega_tol: 0.15f
@@ -173,7 +181,7 @@ modules:
           neck_stretch_assist_torque: -6.0f
           pit_stretch_assist_torque: -0.8f
           neck_stretch_assist_err: 0.10f
-          neck_idle_relax: true
+          neck_idle_relax: false
           neck_idle_pos_tol: 0.08f
           neck_idle_dwell_ms: 50U
           pit_shrink_target_pos: 1.33f
@@ -193,50 +201,58 @@ modules:
           imu_timeout_ms: 50U
           base_status_timeout_ms: 120U
           interlock_timeout_ms: 5000U
+          nav_posture_timeout_ms: 1000U
+          scan_yaw_rate: 1.5f
+          scan_prep_ms: 1200U
+          scan_pit_amp: 0.08f
+          scan_pit_freq: 5.0f
+          scan_timeout_ms: 300U
+          vision_state_topic: "gimbal_vision_state"
           big_yaw_hold_only: false
           non_coaxial_kc: 0.0f
           non_coaxial_brel: 0.0f
-          pit_lc: 0.8748f
-          pit_theta: 2.1289f
+          pit_lc: 0.9061f
+          pit_theta: 2.2330f
           mbc:
             enable_pit: true
             enable_yaw: false
-            j_pit: 0.01651f
+            j_pit: 0.00550f
             j_yaw0: 0.01180f
             j_yaw_c2: 0.00910f
             j_yaw_s2: 0.00090f
-            pit_kp: 324.0f
-            pit_kd: 28.8f
-            pit_wo: 30.0f
+            pit_kp: 10500.0f
+            pit_kd: 165.0f
+            pit_wo: 20.0f
             pit_wmax: 6.0f
             yaw_kp: 324.0f
             yaw_kd: 28.8f
             yaw_wo: 30.0f
             yaw_wmax: 8.0f
-            pit_b: 0.010f
+            pit_b: 0.0650f
             pit_tc: 0.0f
             yaw_b: 0.03606f
             yaw_tc: 0.0f
             fric_eps: 0.15f
-            pit_torque_max: 2.5f
+            pit_torque_max: 7.5f
             yaw_torque_max: 2.2f
             pit_yaw_acc: 0.0f
             base_tau: 0.0f
             coupling: false
-          fric_target_rpm: 8000.0f
+          fric_target_rpm: 6500.0f
           fric_rpm_tol: 1200.0f
           fric_ready_ms: 2500U
-          pid_trig_speed: '{1.0f, 0.008f, 0.0128f, 0.0f, 4.6875f, 0.9f, false}'
+          pid_trig_speed: '{1.0f, 0.014f, 0.035f, 0.0f, 10.0f, 1.0f, false}'
           pid_trig_angle: '{1.0f, 10.0f, 0.0f, 0.0f, 0.0f, 12.0f, false}'
           trig_reduction_ratio: 36.0f
           bullets_per_rev: 8U
           manual_shots_per_sec: 8.0f
-          fire_rate_ramp: 10.0f
+          fire_rate_ramp: 30.0f
+          fire_start_current_norm: 0.12f
           stop_brake_curr_norm: 0.3f
           stop_release_rotor_rpm: 36.0f
-          jam_curr_norm_threshold: 0.88f
+          jam_curr_norm_threshold: 0.97f
           jam_torque_threshold: 0.027f
-          jam_confirm_ms: 300U
+          jam_confirm_ms: 450U
           jam_process_ms: 1000U
           jam_motion_reset_rad: 0.314159f
           jam_back_angle_rad: 0.261799f
@@ -253,6 +269,8 @@ modules:
           big_yaw_gyro_topic: "big_yaw_gyro"
           yaw_angle_topic: "small_yaw_angle"
           pit_angle_topic: "pitchmotor_angle"
+          chassis_input_topic: "chassis_cmd_rc"
+          gimbal_telec_state_topic: "gimbal_telec_state"
           neck_ext_topic: "neck_extended"
           ctrl_sync_topic: "sentry_ctrl_sync"
           base_status_topic: "turtle_base_status"
@@ -272,13 +290,6 @@ modules:
       - tx_topics: '{{"sentry_ctrl_sync", 0, 5}, {"chassis_cmd", 1, 10}, {"small_yaw_angle", 2, 5}, {"big_yaw_euler", 3, 5}, {"big_yaw_gyro", 4, 5}}'
       - rx_topics: '{"turtle_base_status", "launcher_ref", "robot_game_ref"}'
       - stale_timeout_ms: 20U
-  - module: QDU-Robomaster/HostData
-    id: hostdata
-    args:
-      - cmd: cmd
-      - host_gimbal_topic_name: "target_euler"
-      - host_chassis_data_topic_name: "chassis_data"
-      - host_fire_topic_name: "fire_notify"
   - module: xrobot-org/SharedTopic
     id: sharedtopic
     args:
@@ -286,7 +297,7 @@ modules:
       - ramfs: ramfs
       - uart_name: "usb_otg_hs_cdc2"
       - buffer_size: 512
-      - topic_configs: '{"target_euler", "fire_notify"}'
+      - topic_configs: '{"target_euler", "fire_notify", "chassis_data", "gimbal_telec_state", "gimbal_vision_state"}'
   - module: xrobot-org/SharedTopicClient
     id: sharedtopicclient
     args:
@@ -301,6 +312,6 @@ modules:
           - '{"cmd", cmd}'
           - '{"turtle_head", turtle_head}'
       - event_binding_groups:
-          - '{{{"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "turtle_head", TurtleHead::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "turtle_head", TurtleHead::Mode::CHASSIS_RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "turtle_head", TurtleHead::Mode::FEEDER_RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "turtle_head", TurtleHead::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "turtle_head", TurtleHead::Mode::CHASSIS_FOLLOW}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "turtle_head", TurtleHead::Mode::FEEDER_CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "cmd", CMD::Mode::CMD_AUTO_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "turtle_head", TurtleHead::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "turtle_head", TurtleHead::Mode::CHASSIS_ROTOR}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "turtle_head", TurtleHead::Mode::FEEDER_CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_TOP, "turtle_head", TurtleHead::Mode::NORMAL}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "turtle_head", TurtleHead::Mode::STRETCH}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "turtle_head", TurtleHead::Mode::SHRINK}, {"dr16", DR16::WheelPos::DR16_WHEEL_MAX, "cmd", CMD::FireMode::MANUAL}, {"dr16", DR16::WheelPos::DR16_WHEEL_MID, "cmd", CMD::FireMode::DEFAULT}, {"dr16", DR16::WheelPos::DR16_WHEEL_MIN, "cmd", CMD::FireMode::AI}}}'
+          - '{{{"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "turtle_head", TurtleHead::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "turtle_head", TurtleHead::Mode::CHASSIS_RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "turtle_head", TurtleHead::Mode::FEEDER_RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "turtle_head", TurtleHead::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "turtle_head", TurtleHead::Mode::CHASSIS_FOLLOW}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "turtle_head", TurtleHead::Mode::FEEDER_CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "cmd", CMD::Mode::CMD_AUTO_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "turtle_head", TurtleHead::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "turtle_head", TurtleHead::Mode::CHASSIS_RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "turtle_head", TurtleHead::Mode::FEEDER_RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_TOP, "turtle_head", TurtleHead::Mode::NORMAL}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "turtle_head", TurtleHead::Mode::STRETCH}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "turtle_head", TurtleHead::Mode::SHRINK}, {"dr16", DR16::WheelPos::DR16_WHEEL_MAX, "cmd", CMD::FireMode::MANUAL}, {"dr16", DR16::WheelPos::DR16_WHEEL_MID, "cmd", CMD::FireMode::DEFAULT}, {"dr16", DR16::WheelPos::DR16_WHEEL_MIN, "cmd", CMD::FireMode::AI}}}'
 settings:
   monitor_sleep_ms: 1000

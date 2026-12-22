@@ -1,0 +1,39 @@
+diff --git a/CMD.hpp b/CMD.hpp
+index 711e0de..88a681d 100644
+--- a/CMD.hpp
++++ b/CMD.hpp
+@@ -88,6 +88,7 @@ class CMD
+     NONE = 0,     ///< 无模式 No mode
+     BOOST = 1,    ///< 加速 Boost
+     STRETCH = 2,  ///< 伸腿 Leg stretch
++    ROTOR_SCALE = 3,  ///< 使用 z 作为小陀螺转速比例
+   };
+ 
+   /**
+@@ -411,6 +412,7 @@ class CMD
+     switch (fire_mode)
+     {
+       case FireMode::MANUAL:
++        // 纯遥控器强制手动开火（无视 OP/AUTO 与键鼠，仍受遥控在线门控）
+         return LauncherCMD{is_online, FireMode::MANUAL};
+       case FireMode::AI:
+         return LauncherCMD{is_online && ai_data.launcher.isfire, FireMode::AI};
+@@ -448,8 +450,8 @@ class CMD
+     }
+ 
+     // 2. 按控制模式与 FireMode 对三路通道独立仲裁
+-    const bool auto_ctrl =
+-        (this->mode_.load(std::memory_order_relaxed) == Mode::CMD_AUTO_CTRL);
++    const Mode mode = this->mode_.load(std::memory_order_relaxed);
++    const bool auto_ctrl = mode == Mode::CMD_AUTO_CTRL;
+     const FireMode fire_mode =
+         is_online ? this->fire_mode_.load(std::memory_order_relaxed) : FireMode::DEFAULT;
+     ChassisCMD chassis =
+@@ -458,7 +460,6 @@ class CMD
+         (auto_ctrl && ai_data.gimbal_online) ? ai_data.gimbal : rc_data.gimbal;
+     LauncherCMD launcher =
+         ResolveLauncher(rc_data, ai_data, auto_ctrl, is_online, fire_mode);
+-
+     // 3. 三路 Topic 发布完成后再持锁派发边沿事件，保证先数据后事件且严格保序
+     this->gimbal_data_tp_.Publish(gimbal);
+     this->chassis_data_tp_.Publish(chassis);

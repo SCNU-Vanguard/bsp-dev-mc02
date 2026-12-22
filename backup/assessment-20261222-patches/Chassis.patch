@@ -1,0 +1,17 @@
+diff --git a/Omni.hpp b/Omni.hpp
+index 6578839..8917894 100644
+--- a/Omni.hpp
++++ b/Omni.hpp
+@@ -410,7 +410,11 @@ class Omni
+         break;
+ 
+       case ChassisMode::ROTOR:
+-        target_omega_ = -static_cast<float>(max_v / PARAM.wheel_to_center);
++        target_omega_ = -(max_v / PARAM.wheel_to_center);
++        if (cmd_data_.self_define == CMD::ChasStat::ROTOR_SCALE)
++        {
++          target_omega_ *= std::clamp(cmd_data_.z, 0.0f, 1.0f);
++        }
+         break;
+ 
+       case ChassisMode::FOLLOW:

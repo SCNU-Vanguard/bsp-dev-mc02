@@ -64,6 +64,7 @@ modules:
       - param:
           task_stack_depth_uart: 2048
           thread_priority_uart: LibXR::Thread::Priority::HIGH
+          wheel_controls_chassis: false
   - module: QDU-Robomaster/RMMotor
     id: motor_pit
     args:

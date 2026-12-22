@@ -65,6 +65,7 @@ modules:
       - param:
           task_stack_depth_uart: 2048
           thread_priority_uart: LibXR::Thread::Priority::HIGH
+          wheel_controls_chassis: false
   - module: QDU-Robomaster/Referee
     id: referee
     args:
@@ -288,16 +289,16 @@ modules:
             j_yaw0: 0.047744f
             j_yaw_c2: -0.029165f
             j_yaw_s2: 0.0094769f
-            pit_kp: 400.0f
-            pit_kd: 32.0f
-            pit_wo: 35.0f
+            pit_kp: 620.0f
+            pit_kd: 28.0f
+            pit_wo: 38.0f
             pit_wmax: 6.0f
-            yaw_kp: 144.0f
-            yaw_kd: 21.6f
-            yaw_wo: 15.0f
+            yaw_kp: 310.0f
+            yaw_kd: 28.0f
+            yaw_wo: 16.0f
             yaw_wmax: 8.0f
             pit_b: 0.0f
-            pit_tc: 0.0f
+            pit_tc: 0.028f
             yaw_b: 0.022967f
             yaw_tc: 0.0f
             fric_eps: 0.15f
@@ -320,7 +321,29 @@ modules:
       - motor_trig: motor_trig
       - cmd: cmd
       - task_stack_depth: 2048
-      - param: '{}'
+      - param:
+          pid_trig_speed: '{1.0f, 0.008f, 0.0128f, 0.0f, 4.6875f, 0.9f, false}'
+          pid_trig_angle: '{1.0f, 10.0f, 0.0f, 0.0f, 0.0f, 12.0f, false}'
+          fric_target_rpm: 8300.0f
+          fric_ready_ms: 2500U
+          trig_reduction_ratio: 36.0f
+          bullets_per_rev: 8U
+          manual_shots_per_sec: 8.0f
+          auto_shots_per_sec: 10.0f
+          fire_rate_ramp: 400.0f
+          stop_brake_curr_norm: 0.3f
+          stop_release_rotor_rpm: 36.0f
+          jam_curr_norm_threshold: 0.88f
+          jam_torque_threshold: 0.027f
+          jam_confirm_ms: 300U
+          jam_process_ms: 1000U
+          jam_motion_reset_rad: 0.314159f
+          jam_back_angle_rad: 0.261799f
+          jam_arrive_rad: 0.5f
+          launcher_cmd_topic: "launcher_cmd"
+          neck_ext_topic: "neck_extended"
+          bullet_count_topic: "launcher_bullet_count"
+          thread_priority: LibXR::Thread::Priority::MEDIUM
   - module: QDU-Robomaster/HostData
     id: hostdata
     args:
@@ -352,6 +375,6 @@ modules:
           - '{"gimbal", gimbal}'
           - '{"launcher", launcher}'
       - event_binding_groups:
-          - '{{{"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "chassis", Chassis<Omni>::ChassisMode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "gimbal", NeckGimbal::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "launcher", TriFricLauncher::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "chassis", Chassis<Omni>::ChassisMode::FOLLOW}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "gimbal", NeckGimbal::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "launcher", TriFricLauncher::Mode::CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "cmd", CMD::Mode::CMD_AUTO_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "chassis", Chassis<Omni>::ChassisMode::ROTOR}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "gimbal", NeckGimbal::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "launcher", TriFricLauncher::Mode::CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_TOP, "gimbal", NeckGimbal::Mode::NORMAL}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "gimbal", NeckGimbal::Mode::STRETCH}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "gimbal", NeckGimbal::Mode::SHRINK}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "launcher", TriFricLauncher::Mode::RELAX}, {"dr16", DR16::WheelPos::DR16_WHEEL_MIN, "cmd", CMD::FireMode::MANUAL}, {"dr16", DR16::WheelPos::DR16_WHEEL_MID, "cmd", CMD::FireMode::DEFAULT}, {"dr16", DR16::WheelPos::DR16_WHEEL_MAX, "cmd", CMD::FireMode::AI}}}'
+          - '{{{"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "chassis", Chassis<Omni>::ChassisMode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "gimbal", NeckGimbal::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "launcher", TriFricLauncher::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "chassis", Chassis<Omni>::ChassisMode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "gimbal", NeckGimbal::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "launcher", TriFricLauncher::Mode::CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "cmd", CMD::Mode::CMD_AUTO_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "chassis", Chassis<Omni>::ChassisMode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "gimbal", NeckGimbal::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "launcher", TriFricLauncher::Mode::CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_TOP, "gimbal", NeckGimbal::Mode::NORMAL}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "gimbal", NeckGimbal::Mode::STRETCH}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "gimbal", NeckGimbal::Mode::SHRINK}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "launcher", TriFricLauncher::Mode::RELAX}, {"dr16", DR16::WheelPos::DR16_WHEEL_MIN, "cmd", CMD::FireMode::MANUAL}, {"dr16", DR16::WheelPos::DR16_WHEEL_MID, "cmd", CMD::FireMode::DEFAULT}, {"dr16", DR16::WheelPos::DR16_WHEEL_MAX, "cmd", CMD::FireMode::AI}}}'
 settings:
   monitor_sleep_ms: 1000

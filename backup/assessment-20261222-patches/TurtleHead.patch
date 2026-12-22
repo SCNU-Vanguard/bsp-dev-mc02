@@ -1,0 +1,1049 @@
+diff --git a/TurtleHead.hpp b/TurtleHead.hpp
+index b228b9b..93da3d9 100644
+--- a/TurtleHead.hpp
++++ b/TurtleHead.hpp
+@@ -4,6 +4,7 @@
+ /* === MODULE MANIFEST V2 ===
+ module_description: 2027 新龟哨上板一体化控制模块：小 Yaw GM6020 + Head Pitch DM4310 + Neck J4310 缩头联锁 + 双路 G4 摩擦轮 + M2006 拨弹与跨板原子同步 / Upper sentry head controller
+ depends:
++- QDU-Robomaster/HostData@same-or-dev
+ - QDU-Robomaster/Motor@same-or-dev
+ - QDU-Robomaster/CMD@same-or-dev
+ - QDU-Robomaster/Referee@same-or-dev
+@@ -15,9 +16,11 @@ depends:
+ #include <algorithm>
+ #include <cmath>
+ #include <cstdint>
++#include <optional>
+ 
+ #include "CMD.hpp"
+ #include "G4FricMotor.hpp"
++#include "HostData.hpp"
+ #include "GimbalMbc.hpp"
+ #include "Motor.hpp"
+ #include "Referee.hpp"
+@@ -134,6 +137,24 @@ struct TurtleHeadParam
+       120U;  ///< 下板状态反馈超时 (ms) / Base status timeout (ms)
+   uint32_t interlock_timeout_ms =
+       5000U;  ///< 缩伸联锁超时保护 (ms) / Interlock timeout (ms)
++  uint32_t nav_posture_timeout_ms =
++      1000U;  ///< 导航姿态标志锁存失联判定 (ms)，应不小于上位机发布周期的 3 倍 / Nav
++              ///< posture latch timeout (ms), keep >= 3x the host publish period
++
++  // 丢失目标扫描参数（对应 2026Standard VPC 的 gimbal.c 扫描指令）/ Scan-on-target-loss
++  // parameters, ported from the 2026Standard VPC scan command in gimbal.c
++  float scan_yaw_rate =
++      1.5f;  ///< 扫描 Yaw 速率 (rad/s)，对应原工程每 1 ms 0.0015 rad / Sweep yaw rate
++  uint32_t scan_prep_ms =
++      1200U;  ///< 进入扫描后的驻留等待 (ms)，对应原 scan_ready_time > 1200 / Scan dwell
++  float scan_pit_amp =
++      0.08f;  ///< 扫描 Pitch 呼吸振幅 (rad)，会被限位自动收窄 / Pitch breathe amplitude
++  float scan_pit_freq =
++      5.0f;  ///< 扫描 Pitch 呼吸相位角频率 (rad/s)，对应原每 1 ms 0.005 / Breathe phase rate
++  uint32_t scan_timeout_ms =
++      300U;  ///< 视觉状态报文超时即退出扫描 (ms) / Vision state timeout (ms)
++  const char* vision_state_topic =
++      nullptr;  ///< 视觉状态 Topic（mode + scan 两字节）/ Host vision state topic
+ 
+   bool big_yaw_hold_only =
+       false;  ///< 调试开关：强制伸头期间大 Yaw 保持 HOLD / Force HOLD debug flag
+@@ -154,15 +175,17 @@ struct TurtleHeadParam
+ 
+   // 拨弹盘 M2006 参数 / Feeder M2006 parameters
+   LibXR::PID<float>::Param pid_trig_speed = {
+-      1.0f,    0.008f, 0.0128f, 0.0f,
+-      4.6875f, 0.9f,   false};  ///< 拨弹速度环 PID / Feeder speed PID
++      1.0f,    0.014f, 0.035f, 0.0f,
++      10.0f,   1.0f,   false};  ///< 拨弹速度环 PID / Feeder speed PID
+   LibXR::PID<float>::Param pid_trig_angle = {
+       1.0f, 10.0f, 0.0f, 0.0f,
+       0.0f, 12.0f, false};             ///< 卡弹反转角度环 PID / Jam-recovery angle PID
+   float trig_reduction_ratio = 36.0f;  ///< M2006 减速比 / Feeder reduction ratio
+   uint8_t bullets_per_rev = 8U;        ///< 拨盘每转弹丸数 / Bullets per feeder rev
+   float manual_shots_per_sec = 8.0f;   ///< 手动/自动连发射频 (Hz) / Target fire rate (Hz)
+-  float fire_rate_ramp = 10.0f;        ///< 射频斜坡加速度 (Hz/s) / Fire rate ramp (Hz/s)
++  float fire_rate_ramp = 30.0f;        ///< 射频斜坡加速度 (Hz/s) / Fire rate ramp (Hz/s)
++  float fire_start_current_norm =
++      0.12f;  ///< 起转电流前馈上限（归一化）/ Startup current feedforward limit
+   float stop_brake_curr_norm =
+       0.3f;  ///< 停火主动刹车电流归一化上限 / Stop brake current limit
+   float stop_release_rotor_rpm =
+@@ -197,6 +220,10 @@ struct TurtleHeadParam
+       "small_yaw_angle";  ///< 小 Yaw 相对角输出 / Small-yaw output topic
+   const char* pit_angle_topic =
+       "pitchmotor_angle";  ///< Pitch 相对角输出 / Pitch output topic
++  // When configured, route chassis commands for the combined switch modes.
++  const char* chassis_input_topic = nullptr;
++  const char* gimbal_telec_state_topic = nullptr;
++
+   const char* neck_ext_topic =
+       "neck_extended";  ///< 伸头就绪标志输出 / Neck extended flag topic
+   const char* ctrl_sync_topic =
+@@ -215,6 +242,24 @@ struct TurtleHeadParam
+       LibXR::Thread::Priority::HIGH;  ///< 主环线程优先级 / Thread priority
+ };
+ 
++/**
++ * @brief 上位机视觉状态：视觉控制模式与丢失目标扫描请求。
++ *        Host vision state: vision control mode and scan-on-target-loss request.
++ *
++ * @note 字段与 2026Standard 工程 `vs_receive_packet_t` 的 mode/scan 一一对应，
++ *       扫描触发沿用参考工程的 `mode == 0 && scan == 1` 判据。
++ *       Field-for-field equivalent to mode/scan of `vs_receive_packet_t` in the 2026Standard
++ *       project; the scan gate follows the reference `mode == 0 && scan == 1`.
++ */
++struct [[gnu::packed]] VisionState
++{
++  uint8_t mode;  ///< 0 视觉不控制，1 控制云台不开火，2 控制云台且开火
++                 ///< 0 no control, 1 gimbal control only, 2 gimbal control and fire
++  uint8_t scan;  ///< 0 关闭扫描，非 0 请求扫描 / 0 scan off, non-zero scan request
++};
++
++static_assert(sizeof(VisionState) == 2, "VisionState must stay exactly 2 bytes");
++
+ /**
+  * @brief 2027 新龟哨上板控制模块（1 kHz 主环 + 5 拍摩擦轮慢环）。
+  *        Upper-board head gimbal, neck retract interlock, tri-fric head, and
+@@ -313,6 +358,26 @@ class TurtleHead
+         mbc_pit_(param.mbc.enable_pit),
+         mbc_yaw_(param.mbc.enable_yaw)
+   {
++    if (param_.chassis_input_topic != nullptr)
++    {
++      chassis_cmd_out_ = LibXR::Topic::CreateTopic<CMD::ChassisCMD>("chassis_cmd");
++    }
++
++    if (param_.gimbal_telec_state_topic != nullptr)
++    {
++      gimbal_telec_state_topic_ =
++          LibXR::Topic::CreateTopic<uint8_t>(param_.gimbal_telec_state_topic);
++    }
++
++    // 视觉扫描状态 Topic 必须在构造期创建：USB SharedTopic 接收端初始化时会
++    // Topic::Find 该名称，找不到会直接进入致命错误（蜂鸣器间隔报警）。
++    // The vision-state topic must exist before USB SharedTopic looks it up at init;
++    // a missing topic triggers libxr_fatal_error (periodic buzzer alarm).
++    if (param_.vision_state_topic != nullptr)
++    {
++      LibXR::Topic::CreateTopic<VisionState>(param_.vision_state_topic);
++    }
++
+     auto lost_cb = LibXR::Callback<uint32_t>::Create(
+         [](bool in_isr, TurtleHead* self, uint32_t)
+         {
+@@ -331,8 +396,21 @@ class TurtleHead
+         },
+         this);
+ 
++    auto start_cb = LibXR::Callback<uint32_t>::Create(
++        [](bool in_isr, TurtleHead* self, uint32_t)
++        {
++          UNUSED(in_isr);
++          // Navigation remains selected by the left switch. When RC recovers in
++          // AUTO mode, clear the lost-control latch so fresh host commands can resume.
++          if (self->cmd_.GetCtrlMode() == CMD::Mode::CMD_AUTO_CTRL)
++          {
++            self->SetMode(Mode::ENABLE);
++          }
++        },
++        this);
++
+     cmd_.GetEvent().Register(CMD::CMD_EVENT_LOST_CTRL, lost_cb);
+-    cmd_.GetEvent().Register(CMD::CMD_EVENT_START_CTRL, lost_cb);
++    cmd_.GetEvent().Register(CMD::CMD_EVENT_START_CTRL, start_cb);
+ 
+     for (uint8_t id :
+          {static_cast<uint8_t>(Mode::RELAX), static_cast<uint8_t>(Mode::NORMAL),
+@@ -443,12 +521,9 @@ class TurtleHead
+   void OnMonitor() {}
+ 
+  private:
+-  /**
+-   * @brief 控制线程内部运行时状态快照。
+-   *        Internal runtime state tracked across iterations of the control loop.
+-   */
+   struct LoopState
+   {
++    bool stretch_complete = false;
+     LibXR::MicrosecondTimestamp last_step_us =
+         0U;  ///< 上次控制步时间戳 (us) Timestamp of previous control step (us)
+     LibXR::MicrosecondTimestamp last_euler_us =
+@@ -494,6 +569,12 @@ class TurtleHead
+         false;  ///< 缩头联锁是否已完成到位 Whether retraction sequence has completed
+     bool neck_retract_commanded =
+         false;  ///< 是否已下发颈部缩回指令 Whether neck retraction has been commanded
++    Mode previous_posture = Mode::RELAX;
++    bool pending_mode_edge =
++        false;  ///< 失能期间无法执行的模式边沿，待使能后补发 / Mode edge latched while
++                ///< disabled, replayed on re-enable
++    LibXR::MicrosecondTimestamp last_chassis_output_us = 0;
++    uint8_t last_chassis_output_mode = 0U;
+     bool was_shrink_locked = false;  ///< 上一拍是否处于缩头锁死阶段 Whether
+                                      ///< shrink-complete lock was active previously
+     bool neck_stall_latch =
+@@ -506,6 +587,18 @@ class TurtleHead
+         0U;  ///< 颈部到位失能确认累计计时 (ms) / Accumulated neck settle dwell (ms)
+     bool pit_shrink_tucked =
+         false;  ///< 缩头时 Pitch 是否已折叠到位 / Whether pitch reached tucked angle
++    bool was_navigation = false;
++    bool has_nav_posture = false;
++    Mode latched_nav_mode = Mode::STRETCH;
++    bool nav_holding = false;
++    bool nav_aligned = false;
++    bool nav_follow_armed = false;
++    uint32_t nav_align_acc_ms = 0U;
++    uint16_t nav_hold_drop_cnt = 0U;  ///< 导航锁存撤销消抖 (ms) / Debounce before
++                                      ///< dropping the nav latch
++    bool scan_active = false;  ///< 上一拍是否处于扫描 / Whether scan was active last tick
++    uint32_t scan_prep_acc_ms = 0U;  ///< 扫描驻留累计计时 (ms) / Accumulated scan dwell (ms)
++    float scan_phase = 0.0f;  ///< 扫描 Pitch 呼吸相位 (rad) / Pitch breathe phase (rad)
+     uint8_t hold_seq = 0U;  ///< 缩头 HOLD/LOCK 握手序号递增计数 Monotonic handshake
+                             ///< sequence for HOLD/LOCK
+     float last_big_gyro_z = 0.0f;  ///< 上一拍大 Yaw 惯性角速度 Z (rad/s) Previous big-yaw
+@@ -720,10 +813,13 @@ class TurtleHead
+     // set)
+     const float heat_limit =
+         ref_fresh ? static_cast<float>(ref_data.rs.shooter_heat_limit) : 0.0f;
+-    return param_.allow_ref_offline_bench_test ||
+-           (ref_fresh && (ref_data.rs.power_launcher_output != 0U) &&
+-            ((heat_limit <= 0.0f) ||
+-             ((virtual_heat_ + param_.heat_margin) <= heat_limit)));
++    if (!ref_fresh)
++    {
++      return param_.allow_ref_offline_bench_test;
++    }
++    return (ref_data.rs.power_launcher_output != 0U) &&
++           ((heat_limit <= 0.0f) ||
++            ((virtual_heat_ + param_.heat_margin) <= heat_limit));
+   }
+ 
+   /**
+@@ -978,7 +1074,10 @@ class TurtleHead
+       const float target_rotor_omega =
+           (fire_rate_ramp_ / static_cast<float>(param_.bullets_per_rev)) *
+           param_.trig_reduction_ratio * static_cast<float>(LibXR::TWO_PI);
++      const float start_ff_scale = std::clamp(1.0f - (fire_rate_ramp_ / 3.0f), 0.0f, 1.0f);
++      pid_trig_speed_.SetFeedForward(param_.fire_start_current_norm * start_ff_scale);
+       out_curr_norm = pid_trig_speed_.Calculate(target_rotor_omega, fb_trig.omega, dt);
++      pid_trig_speed_.SetFeedForward(0.0f);
+     }
+ 
+     last_trig_curr_norm_ = out_curr_norm;
+@@ -1123,6 +1222,7 @@ class TurtleHead
+     state.neck_idle_dwell_acc_ms = 0U;
+     state.pit_shrink_tucked = false;
+     state.was_enabled = false;
++    state.stretch_complete = false;
+     state.was_ai = false;
+   }
+ 
+@@ -1141,6 +1241,8 @@ class TurtleHead
+    *                Current head inertial pitch angle (rad).
+    * @param small_yaw_rel 小 Yaw 相对大 Yaw 的编码器角 (rad)。
+    *                      Small-yaw relative angle with respect to big yaw (rad).
++   * @param scan_active 是否处于丢失目标扫描。
++   *                    Whether scan-on-target-loss is active.
+    * @param state 循环状态结构体引用。
+    *              Reference to the loop runtime state.
+    * @return 建议下发给下板的大 Yaw 运行模式。
+@@ -1148,7 +1250,8 @@ class TurtleHead
+    */
+   TurtleSentry::BigYawMode StepNormalMode(float dt, bool neck_ext_now, float ins_yaw,
+                                           float ins_pit, float small_yaw_rel,
+-                                          LoopState& state)
++                                          bool nav_yaw_ctrl, float nav_yaw_rate,
++                                          bool scan_active, LoopState& state)
+   {
+     // NORMAL 作战态：指令颈部伸出至 neck_stretch_pos；大 Yaw 依调试开关选 HOLD 或 FOLLOW
+     // NORMAL combat mode: command neck extension; big yaw runs HOLD (debug) or FOLLOW
+@@ -1161,6 +1264,9 @@ class TurtleHead
+ 
+     // 仅在自瞄模式、上位机在线且颈部已伸出就绪时允许自瞄接管
+     // Enable AI aiming only when CMD is AUTO, AI gimbal is online, and neck is extended
++    // 导航伸头时小 Yaw 控制权交给视觉（自瞄），导航不控制小/大 Yaw；大 Yaw 照常 FOLLOW 小 Yaw
++    // Navigation stretch: small yaw belongs to vision (AI); navigation does not drive either
++    // yaw. Big yaw keeps FOLLOWing the small yaw.
+     const bool ai_active = (cmd_.GetCtrlMode() == CMD::Mode::CMD_AUTO_CTRL) &&
+                            cmd_.GetAIGimbalStatus() && neck_ext_now;
+     if (ai_active != state.was_ai)
+@@ -1173,7 +1279,50 @@ class TurtleHead
+ 
+     if (neck_ext_now)
+     {
+-      if (ai_active)
++      if (scan_active)
++      {
++        // 丢目标扫描：上位机置位 scan 后，先驻留 scan_prep_ms 让云台稳下来，再以恒定
++        // 惯性角速度单方向扫。小 Yaw 相对大 Yaw 的机械限位由本函数末尾的软限位钳位兜底，
++        // 大 Yaw 保持 FOLLOW 跟随小 Yaw，稳态下相对角回到 FOLLOW 死区内继续扫。
++        // Scan on target loss: after the host asserts scan, dwell for scan_prep_ms so the
++        // head settles, then sweep at a constant inertial yaw rate in one direction. The
++        // relative mechanical window is enforced by the soft clamp at the end of this
++        // function, and big yaw keeps FOLLOWing so the relative angle returns inside the
++        // FOLLOW deadband and the sweep continues.
++        if (state.scan_prep_acc_ms < param_.scan_prep_ms)
++        {
++          // 驻留段：Pitch 平滑回 level_pitch，Yaw 保持当前目标不动
++          // Dwell phase: bring pitch back to level_pitch smoothly, hold yaw still
++          state.scan_prep_acc_ms += static_cast<uint32_t>(dt * 1000.0f);
++          target_pit_ += std::clamp(param_.level_pitch - target_pit_,
++                                    -param_.ai_pit_rate * dt, param_.ai_pit_rate * dt);
++        }
++        else
++        {
++          // 扫描段：Yaw 惯性系匀速单向扫；Pitch 以窄于机械限位的振幅正弦呼吸。
++          // 呼吸中心自动收进 [pit_min_angle + amp, pit_max_angle - amp]，避免顶限位。
++          // Sweep phase: constant inertial yaw advance plus a sinusoidal pitch breathe
++          // whose centre is automatically pulled inside [pit_min + amp, pit_max - amp]
++          // so the command never rides the mechanical limit.
++          target_yaw_ = WrapPi(target_yaw_ + param_.scan_yaw_rate * dt);
++          state.scan_phase += param_.scan_pit_freq * dt;
++          const float amp = std::max(param_.scan_pit_amp, 0.0f);
++          const float lo = param_.pit_min_angle + amp;
++          const float hi = param_.pit_max_angle - amp;
++          const float center =
++              (lo <= hi)
++                  ? std::clamp(param_.level_pitch, lo, hi)
++                  : 0.5f * (param_.pit_min_angle + param_.pit_max_angle);
++          target_pit_ = center + amp * std::sin(state.scan_phase);
++        }
++        // 扫描由固件自己生成轨迹，不使用上位机前馈
++        // The firmware generates the sweep trajectory itself; no host feedforward
++        target_yaw_dot_ = 0.0f;
++        target_yaw_ddot_ = 0.0f;
++        target_pit_dot_ = 0.0f;
++        target_pit_ddot_ = 0.0f;
++      }
++      else if (ai_active)
+       {
+         // 自瞄安全门限校验：偏离当前惯性 Yaw 超过 ai_yaw_safe_gate 时保持当前姿态
+         // AI safety gate: hold current INS attitude if setpoint jump exceeds
+@@ -1216,6 +1365,12 @@ class TurtleHead
+           target_pit_ = ins_pit;
+         }
+       }
++      else if (nav_yaw_ctrl)
++      {
++        // 导航下视觉离线：保持当前目标角，不响应导航 yaw_dot，也不把视觉数据当杆量积分
++        // Navigation with vision offline: hold the current target; ignore nav yaw_dot
++        (void)nav_yaw_rate;
++      }
+       else
+       {
+         // 手动模式：将遥控归一化杆量积分到世界系惯性目标角
+@@ -1232,6 +1387,11 @@ class TurtleHead
+     const float clamped_rel =
+         std::clamp(projected_rel, param_.small_yaw_min_rel, param_.small_yaw_max_rel);
+     target_yaw_ = ins_yaw + (clamped_rel - small_yaw_rel);
++    if (nav_yaw_ctrl && (clamped_rel != projected_rel))
++    {
++      // 顶到软限位时撤掉前馈，等大 Yaw 跟上 / Drop FF at the soft limit until big yaw catches up
++      target_yaw_dot_ = 0.0f;
++    }
+     target_pit_ = std::clamp(target_pit_, param_.pit_min_angle, param_.pit_max_angle);
+     return big_yaw_mode_cmd;
+   }
+@@ -1255,7 +1415,8 @@ class TurtleHead
+    *         Requested BigYawMode (LOCK_ZERO) for the lower board.
+    */
+   TurtleSentry::BigYawMode StepStretchMode(float dt, float ins_yaw, float small_yaw_rel,
+-                                           float neck_pos, LoopState& state)
++                                           float neck_pos, bool neck_extended,
++                                           bool nav_center_yaw, LoopState& state)
+   {
+     // STRETCH 伸头过渡态：调平 Pitch、将小 Yaw 归中至 small_yaw_shrink_rel 并伸出颈部，
+     // 同时请求下板锁定大 Yaw 零位（LOCK_ZERO）防止伸展过程中干涉底盘
+@@ -1271,14 +1432,17 @@ class TurtleHead
+       state.yaw_center_ramp_val = small_yaw_rel;
+       state.yaw_center_ramp_init = true;
+     }
+-    const float delta = WrapPi(param_.small_yaw_shrink_rel - state.yaw_center_ramp_val);
++    const float yaw_goal_rel = nav_center_yaw ? 0.0f : param_.small_yaw_shrink_rel;
++    const float delta = WrapPi(yaw_goal_rel - state.yaw_center_ramp_val);
+     const float step = param_.yaw_center_rate * dt;
+     state.yaw_center_ramp_val += std::clamp(delta, -step, step);
+     target_yaw_ = ins_yaw + WrapPi(state.yaw_center_ramp_val - small_yaw_rel);
+ 
+     const uint32_t elapsed_ms =
+         (LibXR::Timebase::GetMilliseconds() - interlock_start_ms_).ToMillisecond();
+-    if (elapsed_ms > param_.interlock_timeout_ms)
++    // Once extended, keep the nominal target even if the neck drifts out of the window.
++    state.stretch_complete |= neck_extended;
++    if (!state.stretch_complete && elapsed_ms > param_.interlock_timeout_ms)
+     {
+       // 联锁超时保护：冻结颈部斜坡在当前编码器位置 / Freeze neck ramp on interlock
+       // timeout
+@@ -1336,6 +1500,7 @@ class TurtleHead
+       // shrink_rel
+       const bool big_hold_acked =
+           lock_valid_now && (base_status_.hold_ack_seq == state.hold_seq);
++      dbg_hold_acked_ = big_hold_acked;
+ 
+       if (!state.yaw_center_ramp_init)
+       {
+@@ -1489,14 +1654,18 @@ class TurtleHead
+     // 颈部运动使能策略：到位稳定后失能，依托气弹簧双稳态保位并降低发热
+     // Motion-only neck enable: relax once settled at bistable target to reduce heating
+     const float neck_err_to_target = std::fabs(neck_ramp_target_ - fb_neck.position);
+-    if (!param_.neck_idle_relax)
++    const bool neck_idle_allowed =
++        (((mode_now == Mode::NORMAL) || (mode_now == Mode::STRETCH)) &&
++         state.stretch_complete) ||
++        ((mode_now == Mode::SHRINK) && state.shrink_complete);
++    if (!param_.neck_idle_relax || !neck_idle_allowed)
+     {
+       state.neck_idle_relaxed = false;
+       state.neck_idle_dwell_acc_ms = 0U;
+     }
+     else if (state.neck_idle_relaxed)
+     {
+-      if (neck_err_to_target > (param_.neck_idle_pos_tol + 0.12f))
++      if (neck_err_to_target > (param_.neck_idle_pos_tol + 0.02f))
+       {
+         state.neck_idle_relaxed = false;
+         state.neck_idle_dwell_acc_ms = 0U;
+@@ -1531,8 +1700,13 @@ class TurtleHead
+     // cannot bind against the gas spring, and optionally apply configured deadpoint
+     // assist torque.
+     const bool stretch_neg = (param_.neck_stretch_pos < param_.neck_shrink_pos);
+-    const bool pit_yield = stretch_neg ? (fb_neck.position > param_.neck_pit_yield_pos)
+-                                       : (fb_neck.position < param_.neck_pit_yield_pos);
++    const bool pit_yield_by_neck_pos =
++        stretch_neg ? (fb_neck.position > param_.neck_pit_yield_pos)
++                    : (fb_neck.position < param_.neck_pit_yield_pos);
++    // Once the neck reaches its shrink target, resume Pitch position control so it
++    // can return to level instead of remaining on the fixed tuck-assist torque.
++    const bool pit_yield =
++        pit_yield_by_neck_pos && !((mode_now == Mode::SHRINK) && state.shrink_complete);
+     const bool neck_stretching =
+         !state.neck_stall_latch &&
+         (stretch_neg
+@@ -1551,6 +1725,13 @@ class TurtleHead
+     {
+       state.pit_shrink_tucked = true;
+     }
++    else if (state.pit_shrink_tucked &&
++             (fb_pit.position < param_.pit_shrink_target_pos - 0.10f))
++    {
++      // 缩头到位后被外力推离目标超过 0.10 rad：重新施加缩头助力把 Pitch 推回
++      // Pushed >0.10 rad off the tuck target after latching: re-arm the tuck assist
++      state.pit_shrink_tucked = false;
++    }
+     const bool pit_shrink_tuck = (mode_now == Mode::SHRINK) && pit_yield &&
+                                  !state.pit_shrink_tucked &&
+                                  (param_.pit_shrink_assist_torque != 0.0f);
+@@ -1623,22 +1804,12 @@ class TurtleHead
+         {
+           pit_torque = mbc_pit_out;
+         }
+-        else if (pit_yield)
+-        {
+-          pit_torque = pit_assist_active
+-                           ? param_.pit_stretch_assist_torque
+-                           : (pit_shrink_tuck ? param_.pit_shrink_assist_torque : 0.0f);
+-        }
+         if (mbc_yaw_)
+         {
+           yaw_torque = mbc_yaw_out;
+         }
+         mbc_.Applied(pit_torque, yaw_torque);
+       }
+-      else if (pit_yield)
+-      {
+-        mbc_.Reset(ins_pit, ins_pit_gyro, ins_yaw_gyro);
+-      }
+ 
+       // 可选非同轴前偏甩鞭前馈（结合大 Yaw 惯性角速度/角加速度与相对速度阻尼）
+       // Optional non-coaxial inertial coupling & relative-damping feedforward from
+@@ -1659,6 +1830,10 @@ class TurtleHead
+       // shrink_lock parking path: relative-angle PD locking small yaw at
+       // small_yaw_shrink_rel
+       const float err_rel = WrapPi(param_.small_yaw_shrink_rel - small_yaw_rel);
++      if (pit_yield)
++      {
++        mbc_.Reset(ins_pit, ins_pit_gyro, ins_yaw_gyro);
++      }
+       const float rel_omega =
+           big_ins_valid ? (ins_yaw_gyro - big_yaw_gyro_z) : fb_yaw.omega;
+       yaw_torque = std::clamp(3.0f * err_rel - 0.12f * rel_omega, -0.6f, 0.6f);
+@@ -1750,7 +1925,7 @@ class TurtleHead
+    *              Reference to the loop runtime state.
+    */
+   void PublishCtrlSync(LibXR::MicrosecondTimestamp now_us, bool allow_enable,
+-                       bool neck_ext_now, bool lock_valid_now, Mode mode_now,
++                       bool neck_ext_now, bool lock_valid_now, Mode mode_now, bool navigation,
+                        uint8_t chassis_mode_req, uint8_t feeder_mode_req,
+                        TurtleSentry::BigYawMode big_yaw_mode_cmd, LoopState& state)
+   {
+@@ -1769,7 +1944,7 @@ class TurtleHead
+       }
+     }
+     if (allow_enable && (mode_now == Mode::SHRINK) && state.shrink_complete &&
+-        !lock_valid_now)
++        big_yaw_mode_cmd == TurtleSentry::BigYawMode::LOCK_ZERO && !lock_valid_now)
+     {
+       chassis_mode_out = 0U;
+     }
+@@ -1783,11 +1958,14 @@ class TurtleHead
+     sync_now.flags =
+         (neck_ext_now ? TurtleSentry::SentryCtrlSync::FLAG_NECK_EXTENDED : 0U) |
+         (state.fric_ready ? TurtleSentry::SentryCtrlSync::FLAG_FRIC_READY : 0U) |
++        (navigation ? TurtleSentry::SentryCtrlSync::FLAG_NAVIGATION : 0U) |
++        (param_.chassis_input_topic != nullptr ? TurtleSentry::SentryCtrlSync::FLAG_ROTOR_SCALE
++                                               : 0U) |
+         ((allow_enable && launcher_cmd_.isfire)
+              ? TurtleSentry::SentryCtrlSync::FLAG_IS_FIRE
+              : 0U);
+     sync_now.hold_seq = state.hold_seq;
+-    sync_now.big_yaw_target = big_yaw_direct_target_;
++    sync_now.big_yaw_target = big_yaw_cmd_target_;
+ 
+     // 离散状态边沿立即发送，稳态按 10 ms 周期保活发布（state_seq 跳过 0 递增）
+     // Publish immediately on discrete state edges or every 10 ms as heartbeat (non-zero
+@@ -1843,6 +2021,36 @@ class TurtleHead
+     base_sub.StartWaiting();
+     ref_sub.StartWaiting();
+ 
++    std::optional<LibXR::Topic::ASyncSubscriber<CMD::ChassisCMD>> chassis_sub;
++    if (param_.chassis_input_topic != nullptr)
++    {
++      chassis_sub.emplace(param_.chassis_input_topic);
++      chassis_sub->StartWaiting();
++    }
++    std::optional<LibXR::Topic::ASyncSubscriber<uint8_t>> nav_posture_sub;
++    std::optional<LibXR::Topic::ASyncSubscriber<HostData::HostChassisTarget>> nav_speed_sub;
++    std::optional<LibXR::Topic::ASyncSubscriber<HostData::HostGimbalTarget>> nav_yaw_sub;
++    if (param_.gimbal_telec_state_topic != nullptr)
++    {
++      nav_posture_sub.emplace(param_.gimbal_telec_state_topic);
++      nav_speed_sub.emplace("chassis_data");
++      nav_yaw_sub.emplace("target_euler");
++      nav_posture_sub->StartWaiting();
++      nav_speed_sub->StartWaiting();
++      nav_yaw_sub->StartWaiting();
++    }
++    std::optional<LibXR::Topic::ASyncSubscriber<VisionState>> vision_sub;
++    if (param_.vision_state_topic != nullptr)
++    {
++      vision_sub.emplace(param_.vision_state_topic);
++      vision_sub->StartWaiting();
++    }
++    uint8_t nav_posture = 0U;
++    HostData::HostChassisTarget nav_speed{};
++    HostData::HostGimbalTarget nav_target{};
++    VisionState vision{};
++    LibXR::MicrosecondTimestamp posture_at{}, speed_at{}, yaw_at{}, vision_at{};
++    CMD::ChassisCMD rc_chassis{};
+     auto last_wake = LibXR::Timebase::GetMilliseconds();
+     LoopState state{};
+     state.last_step_us = LibXR::Timebase::GetMicroseconds();
+@@ -1905,6 +2113,13 @@ class TurtleHead
+           yaw_ok && pit_ok && neck_ok && std::isfinite(fb_yaw.abs_angle) &&
+           std::isfinite(fb_pit.position) && std::isfinite(fb_neck.position);
+ 
++      dbg_ins_valid_ = ins_valid;
++      dbg_motors_valid_ = motors_valid;
++      dbg_yaw_ok_ = yaw_ok;
++      dbg_pit_ok_ = pit_ok;
++      dbg_neck_ok_ = neck_ok;
++      dbg_lock_valid_ = lock_valid_now;
++
+       Mode mode_now = Mode::RELAX;
+       bool mode_edge = false;
+       uint8_t chassis_mode_req = 0U;
+@@ -1918,6 +2133,176 @@ class TurtleHead
+         feeder_mode_req = feeder_mode_;
+       }
+ 
++      const bool navigation = nav_posture_sub.has_value() &&
++          cmd_.GetCtrlMode() == CMD::Mode::CMD_AUTO_CTRL;
++      const bool nav_edge = navigation != state.was_navigation;
++      state.was_navigation = navigation;
++      auto poll = [now_us](auto& sub, auto& value, auto& at)
++      {
++        if (sub && sub->Available())
++        {
++          value = sub->GetData();
++          at = now_us;
++          sub->StartWaiting();
++        }
++      };
++      poll(nav_posture_sub, nav_posture, posture_at);
++      poll(nav_speed_sub, nav_speed, speed_at);
++      poll(nav_yaw_sub, nav_target, yaw_at);
++      poll(vision_sub, vision, vision_at);
++      const auto fresh = [now_us](auto at)
++      {
++        return at != 0U && (now_us - at).ToMillisecond() <= 100U;
++      };
++      // 导航姿态标志 gimbal_telec_state 是锁存式模式请求，不是高频遥测流：单帧丢失
++      // 或短暂抖动不得让头部降级到 RELAX，只有长时间失联或非法取值才失效。平移与供弹
++      // 由 nav_ctrl_ok 独立门控，姿态失效时仍保持已锁存的头部姿态。
++      // gimbal_telec_state is a latched mode request, not a high-rate telemetry stream:
++      // a single missed or jittered frame must not drop the head to RELAX. Only a long
++      // outage or an invalid value voids it; translation and feeding are gated
++      // separately by nav_ctrl_ok while the latched posture is kept.
++      const bool nav_posture_valid =
++          posture_at != 0U &&
++          (now_us - posture_at).ToMillisecond() <= param_.nav_posture_timeout_ms;
++      if (navigation)
++      {
++        if (nav_edge)
++        {
++          state.has_nav_posture = false;
++          state.latched_nav_mode =
++              (state.previous_posture == Mode::SHRINK) ? Mode::SHRINK : Mode::STRETCH;
++        }
++        if (nav_posture_valid)
++        {
++          if (nav_posture > 1U)
++          {
++            state.has_nav_posture = false;
++            state.latched_nav_mode = Mode::RELAX;
++          }
++          else
++          {
++            state.latched_nav_mode =
++                (nav_posture == 1U) ? Mode::SHRINK : Mode::STRETCH;
++            state.has_nav_posture = true;
++          }
++        }
++      }
++      const bool nav_ctrl_ok =
++          !navigation || (nav_posture_valid && state.has_nav_posture &&
++                          state.latched_nav_mode != Mode::RELAX);
++      const bool nav_speed_valid = fresh(speed_at) && std::isfinite(nav_speed.vx) &&
++                                   std::isfinite(nav_speed.vy);
++      // 上位机 target_euler.yaw_dot：仅缩头时给大 Yaw（伸头时小 Yaw 归视觉）；超时或非法取 0
++      // Host yaw_dot drives big yaw only when shrunk (stretched small yaw belongs to vision)
++      const float nav_yaw_rate =
++          (navigation && fresh(yaw_at) && std::isfinite(nav_target.yaw_dot))
++              ? nav_target.yaw_dot
++              : 0.0f;
++      dbg_nav_posture_ = nav_posture;
++      dbg_navigation_ = navigation;
++      dbg_nav_posture_valid_ = nav_posture_valid;
++      dbg_nav_ctrl_ok_ = nav_ctrl_ok;
++      const bool combined_manual = param_.chassis_input_topic != nullptr && !navigation;
++      const bool manual_drive = combined_manual && mode_now == Mode::STRETCH;
++      if (chassis_sub && chassis_sub->Available())
++      {
++        rc_chassis = chassis_sub->GetData();
++        chassis_sub->StartWaiting();
++      }
++      CMD::ChassisCMD chassis_out = rc_chassis;
++      const bool neck_in_window =
++          (fb_neck.position > param_.neck_angle_lower) &&
++          (fb_neck.position < param_.neck_angle_upper) &&
++          (ins_pit > param_.pit_min_angle - param_.neck_pit_tolerance) &&
++          (ins_pit < param_.pit_max_angle + param_.neck_pit_tolerance);
++      if (combined_manual && (mode_now == Mode::STRETCH || mode_now == Mode::NORMAL))
++      {
++        mode_now = neck_in_window && !state.neck_stall_latch ? Mode::NORMAL : Mode::STRETCH;
++        chassis_mode_req = mode_now == Mode::NORMAL
++                               ? (manual_drive && rc_chassis.z > 0.0f ? 2U : 3U)
++                               : 0U;
++      }
++      if (combined_manual)
++      {
++        feeder_mode_req = static_cast<uint8_t>(
++            !manual_drive && mode_now == Mode::NORMAL
++                ? TurtleSentry::FeederMode::CONTINUOUS : TurtleSentry::FeederMode::RELAX);
++      }
++      if (combined_manual)
++      {
++        if (manual_drive && chassis_mode_req == 2U)
++        {
++          chassis_out.self_define = CMD::ChasStat::ROTOR_SCALE;
++        }
++        else if (mode_now != Mode::SHRINK)
++        {
++          chassis_out.z = 0.0f;
++        }
++      }
++      if (navigation)
++      {
++        chassis_mode_req = 0U;
++        chassis_out = {};
++        // 姿态标志按锁存语义处理：只有非法取值才降级到 RELAX。报文短暂丢失或长时间
++        // 失联时保持已锁存的姿态，避免单帧抖动反复释放三轴电机并清空缩头联锁进度。
++        // Nav posture is latched: only an invalid value drops to RELAX. Missing frames
++        // keep the latched posture so a single dropped sample cannot repeatedly relax
++        // the three head motors and wipe the shrink interlock progress.
++        if (mode_now != Mode::RELAX)
++        {
++          mode_now = state.latched_nav_mode;
++          // 伸头姿态：颈部到位后进入 NORMAL，大 Yaw FOLLOW 小 Yaw；导航下底盘不跟随大 Yaw，
++          // 只做平移（下方速度分支请求 INDEPENDENT）。
++          // Stretch posture: once the neck is in window run NORMAL (big yaw FOLLOWs small
++          // yaw). In navigation the chassis does NOT follow big yaw; translation only.
++          if ((mode_now == Mode::STRETCH) && neck_in_window && !state.neck_stall_latch)
++          {
++            mode_now = Mode::NORMAL;
++          }
++          // 供弹与摩擦轮沿用与手动模式相同的规则：伸头到位才允许连续供弹，拨轮选发射模式，
++          // 扳机决定开火。导航不再单独禁止供弹。
++          // Feeding and friction wheels follow the same rule as manual mode: continuous feed
++          // only once the neck is out, the wheel picks the fire mode, the trigger fires.
++          feeder_mode_req = static_cast<uint8_t>(
++              (mode_now == Mode::NORMAL) ? TurtleSentry::FeederMode::CONTINUOUS
++                                         : TurtleSentry::FeederMode::RELAX);
++        }
++        else
++        {
++          feeder_mode_req = static_cast<uint8_t>(TurtleSentry::FeederMode::RELAX);
++        }
++      }
++      if ((param_.chassis_input_topic != nullptr) || navigation)
++      {
++        mode_edge = nav_edge || mode_now != state.previous_posture;
++        state.previous_posture = mode_now;
++      }
++
++      // 扫描请求判据与参考工程一致：视觉报 mode == 0（不控制）且 scan == 1 才扫描；
++      // 只要视觉开始跟踪目标 (mode 1/2)，固件立刻退出扫描回到自瞄，不依赖上位机及时清 scan。
++      // 此处 mode_now 已由手动/导航分支裁决为最终生效模式，避免拿未被覆盖的挡位模式误判。
++      // 另外沿用参考工程只在 GIMBAL_MODE_AUTO 处理 scan 的做法，且要求伸头到位
++      // (NORMAL)：缩头时相机折叠，STRETCH/RELAX 期间不应自作主张转云台。
++      // Scan gate matches the reference: sweep only when vision reports mode == 0 (no control)
++      // together with scan == 1, so tracking (mode 1/2) always wins over a stale scan byte.
++      // mode_now has already been resolved by the manual/nav branches. As in the reference,
++      // scan is handled only in AUTO control, and NORMAL is required because the camera is
++      // folded while retracted.
++      const bool vision_fresh = vision_at != 0U &&
++          ((now_us - vision_at).ToMillisecond() <= param_.scan_timeout_ms);
++      const bool scan_active = vision_fresh && (vision.mode == 0U) && (vision.scan != 0U) &&
++                               (mode_now == Mode::NORMAL) &&
++                               (cmd_.GetCtrlMode() == CMD::Mode::CMD_AUTO_CTRL);
++      if (scan_active != state.scan_active)
++      {
++        // 扫描进入/退出沿：复位驻留计时与呼吸相位，保证每次都是从驻留段重新开始
++        // Scan on/off edge: reset dwell and breathe phase so every entry starts clean
++        state.scan_active = scan_active;
++        state.scan_prep_acc_ms = 0U;
++        state.scan_phase = 0.0f;
++      }
++      dbg_scan_active_ = scan_active;
++
+       if (big_ins_valid)
+       {
+         const float raw_acc = (big_yaw_gyro_z - state.last_big_gyro_z) / dt;
+@@ -1934,11 +2319,42 @@ class TurtleHead
+       // Allow closed-loop head actuation only when not in RELAX, all 3 motors are valid,
+       // and head IMU is fresh
+       const bool allow_enable = (mode_now != Mode::RELAX) && motors_valid && ins_valid;
++      dbg_mode_now_ = mode_now;
++      dbg_allow_enable_ = allow_enable;
++
++      // 头部失能时限频输出门控真值，直接暴露是模式、导航标志、IMU 还是电机把闭环打断
++      // Rate-limited gate dump while the head stays disabled: shows whether the mode, the
++      // nav flags, the IMU, or a motor is what breaks the closed loop
++      if (allow_enable)
++      {
++        dbg_relax_div_ = 0U;
++      }
++      else if (++dbg_relax_div_ >= 500U)
++      {
++        dbg_relax_div_ = 0U;
++        XR_LOG_WARN(
++            "head disabled: mode=%u nav=%u posture=%u pst_v=%u ins=%u motors=%u "
++            "yaw=%u pit=%u neck=%u",
++            static_cast<unsigned>(mode_now), navigation ? 1U : 0U,
++            static_cast<unsigned>(nav_posture), nav_posture_valid ? 1U : 0U,
++            ins_valid ? 1U : 0U, motors_valid ? 1U : 0U, yaw_ok ? 1U : 0U,
++            pit_ok ? 1U : 0U, neck_ok ? 1U : 0U);
++      }
+       bool neck_ext_now = false;
+       auto big_yaw_mode_cmd = TurtleSentry::BigYawMode::RELAX;
+ 
++      if (mode_edge || !allow_enable)
++      {
++        state.nav_holding = false;
++        state.nav_aligned = false;
++        state.nav_follow_armed = false;
++      }
+       if (!allow_enable)
+       {
++        // 失能期间无法执行模式边沿的联锁计时复位与 hold_seq 递增，先锁存待使能后补发
++        // While disabled the edge work (interlock timing reset, hold_seq bump) cannot
++        // run; latch the edge so it is replayed once enable is granted
++        state.pending_mode_edge = state.pending_mode_edge || mode_edge;
+         StepRelaxState(ins_valid, ins_pit, ins_pit_gyro, ins_yaw, ins_yaw_gyro,
+                        fb_neck.position, state);
+       }
+@@ -1968,8 +2384,10 @@ class TurtleHead
+           state.was_enabled = true;
+         }
+ 
+-        if (mode_edge)
++        if (mode_edge || state.pending_mode_edge)
+         {
++          state.pending_mode_edge = false;
++          state.stretch_complete = false;
+           // 姿态模式切换沿：重置联锁计时与缩头状态；进入 SHRINK 时递增 hold_seq
+           // 请求下板握手 Mode-switch edge: reset interlock timers; increment hold_seq on
+           // entering SHRINK
+@@ -1992,13 +2410,8 @@ class TurtleHead
+         // 伸头就绪窗口：颈部编码器在展开区间、Pitch 在允许区、未堵转且非 SHRINK 模式
+         // Neck extended gate: encoder in window, pitch within limits, not stalled, and
+         // not in SHRINK
+-        const bool neck_in_window =
+-            (fb_neck.position > param_.neck_angle_lower) &&
+-            (fb_neck.position < param_.neck_angle_upper) &&
+-            (ins_pit > param_.pit_min_angle - param_.neck_pit_tolerance) &&
+-            (ins_pit < param_.pit_max_angle + param_.neck_pit_tolerance);
+-        neck_ext_now =
+-            (mode_now != Mode::SHRINK) && neck_in_window && !state.neck_stall_latch;
++        neck_ext_now = (mode_now != Mode::SHRINK) && neck_in_window &&
++                       !state.neck_stall_latch && nav_ctrl_ok;
+ 
+         target_yaw_dot_ = 0.0f;
+         target_yaw_ddot_ = 0.0f;
+@@ -2008,12 +2421,14 @@ class TurtleHead
+         if (mode_now == Mode::NORMAL)
+         {
+           big_yaw_mode_cmd =
+-              StepNormalMode(dt, neck_ext_now, ins_yaw, ins_pit, small_yaw_rel, state);
++              StepNormalMode(dt, neck_ext_now, ins_yaw, ins_pit, small_yaw_rel,
++                             navigation, nav_yaw_rate, scan_active, state);
+         }
+         else if (mode_now == Mode::STRETCH)
+         {
+           big_yaw_mode_cmd =
+-              StepStretchMode(dt, ins_yaw, small_yaw_rel, fb_neck.position, state);
++              StepStretchMode(dt, ins_yaw, small_yaw_rel, fb_neck.position, neck_ext_now,
++                              navigation && state.stretch_complete, state);
+         }
+         else
+         {
+@@ -2021,6 +2436,85 @@ class TurtleHead
+                                             small_yaw_rel, fb_yaw, fb_neck, state);
+         }
+ 
++        if (navigation)
++        {
++          const bool retracted = mode_now == Mode::SHRINK && state.shrink_complete &&
++              !state.neck_stall_latch &&
++              std::fabs(fb_neck.position - param_.neck_shrink_pos) <= param_.neck_shrink_done_tol &&
++              std::fabs(WrapPi(small_yaw_rel - param_.small_yaw_shrink_rel)) <=
++                  2.0f * param_.small_yaw_center_tol;
++          // 缩头判据在 HOLD 期间会被颈部与小 Yaw 的微动打断。单拍抖动不得直接撤销已建立
++          // 的导航锁存：撤销后 big_yaw 回到 LOCK_ZERO，而重新进入锁存又要求 lock_valid_now，
++          // 该标志在离开 LOCK_ZERO 后恒为假，于是形成"撤销-重握手-再撤销"的振荡，永远对齐
++          // 不上。这里改为连续失配满 200 ms 才撤销。
++          // A retracted-predicate dip must not tear the nav latch down immediately: dropping it
++          // returns big_yaw to LOCK_ZERO, while re-entry needs lock_valid_now, which is false
++          // outside LOCK_ZERO. That oscillates forever without ever aligning. Require 200 ms
++          // of continuous failure instead.
++          constexpr uint16_t nav_hold_drop_debounce = 200U;
++          if (retracted)
++          {
++            state.nav_hold_drop_cnt = 0U;
++          }
++          else if (state.nav_hold_drop_cnt < nav_hold_drop_debounce)
++          {
++            ++state.nav_hold_drop_cnt;
++          }
++          if (state.nav_hold_drop_cnt >= nav_hold_drop_debounce)
++          {
++            state.nav_holding = false;
++            state.nav_aligned = false;
++            state.nav_follow_armed = false;
++            state.nav_align_acc_ms = 0U;
++          }
++          else if (retracted && !state.nav_holding && lock_valid_now && big_ins_valid &&
++                   base_status_.hold_ack_seq == state.hold_seq)
++          {
++            state.nav_holding = true;
++            state.nav_align_acc_ms = 0U;
++            state.hold_seq = state.hold_seq == 255U ? 1U : state.hold_seq + 1U;
++          }
++
++          if (state.nav_holding)
++          {
++            // 缩头导航：先 HOLD 握手，下板回执后切 RATE（大 Yaw 跟踪 yaw_dot，yaw_dot=0
++            // 即保持角度），同时底盘 FOLLOW 对齐大 Yaw。回执只用于首次放行，进入 RATE 后锁存。
++            // Shrunk navigation: HOLD handshake, then RATE once acked (big yaw tracks yaw_dot,
++            // 0 holds angle) with chassis FOLLOW. The ack only gates the first release.
++            big_yaw_mode_cmd = TurtleSentry::BigYawMode::HOLD;
++            const bool nav_ack_ok =
++                base_fresh && (base_status_.hold_ack_seq == state.hold_seq);
++            state.nav_aligned = state.nav_aligned || nav_ack_ok;
++            if (state.nav_aligned)
++            {
++              big_yaw_cmd_target_ = nav_yaw_rate;
++              big_yaw_mode_cmd = TurtleSentry::BigYawMode::RATE;
++              chassis_mode_req = 3U;
++            }
++          }
++          // Navigation translation remains active through neck movement and chassis
++          // alignment. Preserve FOLLOW while it is aligning the chassis.
++          if (nav_ctrl_ok)
++          {
++            constexpr float full_speed = 1.41421356237f * 0.064f * 52.0f;
++            if (nav_speed_valid)
++            {
++              // The navigation protocol encodes the rotor enable flag as a float.
++              if (mode_now == Mode::NORMAL && nav_speed.w == 1.0f)
++              {
++                chassis_mode_req = 2U;
++                chassis_out.self_define = CMD::ChasStat::ROTOR_SCALE;
++                chassis_out.z = 1.0f;
++              }
++              else if (chassis_mode_req != 3U)
++              {
++                chassis_mode_req = 1U;
++              }
++              chassis_out.x = std::clamp(nav_speed.vx, -2.5f, 2.5f) / full_speed;
++              chassis_out.y = std::clamp(nav_speed.vy, -2.5f, 2.5f) / full_speed;
++            }
++          }
++        }
+         StepActuators(dt, mode_now, big_ins_valid, ins_yaw, ins_pit, ins_yaw_gyro,
+                       ins_pit_gyro, big_yaw_gyro_z, small_yaw_rel, fb_yaw, fb_pit,
+                       fb_neck, state);
+@@ -2049,12 +2543,26 @@ class TurtleHead
+                           ref_fresh, state.ref_data);
+         topic_bullet_count_.Publish(bullet_count_, now_us);
+       }
+-      ++state.slow_div;
+ 
+       topic_neck_ext_.Publish(neck_ext_now, now_us);
+-      PublishCtrlSync(now_us, allow_enable, neck_ext_now, lock_valid_now, mode_now,
++      const uint8_t chassis_output_mode = allow_enable ? chassis_mode_req : 0U;
++      dbg_chassis_mode_out_ = chassis_output_mode;
++      if (param_.chassis_input_topic != nullptr &&
++          (mode_edge || chassis_output_mode != state.last_chassis_output_mode ||
++           (now_us - state.last_chassis_output_us).ToMillisecond() >= 5U))
++      {
++        if (chassis_output_mode == 0U)
++        {
++          chassis_out = {};
++        }
++        chassis_cmd_out_.Publish(chassis_out, now_us);
++        state.last_chassis_output_mode = chassis_output_mode;
++        state.last_chassis_output_us = now_us;
++      }
++      PublishCtrlSync(now_us, allow_enable, neck_ext_now, lock_valid_now, mode_now, navigation,
+                       chassis_mode_req, feeder_mode_req, big_yaw_mode_cmd, state);
+ 
++      ++state.slow_div;
+       LibXR::Thread::SleepUntil(last_wake, 1);
+     }
+   }
+@@ -2121,6 +2629,8 @@ class TurtleHead
+       topic_robot_game_ref_;  ///< 裁判系统比赛状态 Topic Referee game status topic
+ 
+   LibXR::Event head_event_;  ///< 头部模式事件路由器 Head mode event router
++  LibXR::Topic chassis_cmd_out_;
++  LibXR::Topic gimbal_telec_state_topic_;
+   LibXR::Mutex mutex_;       ///< 模式状态切换互斥锁 Mutex protecting mode transitions
+   Mode requested_mode_ =
+       Mode::RELAX;  ///< 当前请求的头部模式 Currently requested head mode
+@@ -2132,6 +2642,28 @@ class TurtleHead
+       0U;  ///< 请求转发给下板的底盘模式 Requested chassis mode for lower board
+   uint8_t feeder_mode_ = 0U;  ///< 当前请求的拨弹机构模式 Requested feeder mode
+ 
++  // 调试观测镜像：仅记录每拍的门控实际取值，不参与任何控制决策，供在线抓包定位
++  // Debug observability mirrors: per-tick gate values recorded only for offline capture,
++  // never used by any control decision
++  Mode dbg_mode_now_ = Mode::RELAX;  ///< 本拍实际执行模式 Effective mode this tick
++  uint8_t dbg_nav_posture_ = 0U;     ///< 最近收到的导航姿态标志 Last nav posture byte
++  bool dbg_navigation_ = false;      ///< 是否处于导航接管 Whether navigation owns control
++  bool dbg_nav_posture_valid_ = false;  ///< 导航姿态标志是否仍在锁存窗口内 Nav posture
++                                        ///< still inside its latch window
++  bool dbg_nav_ctrl_ok_ = false;        ///< 导航控制总允许标志 Nav control allow flag
++  bool dbg_ins_valid_ = false;      ///< 头部 IMU 是否保鲜 Head IMU fresh
++  bool dbg_motors_valid_ = false;   ///< 三轴电机是否在线 All three motors online
++  bool dbg_yaw_ok_ = false;         ///< 小 Yaw 反馈是否有效 Small-yaw feedback valid
++  bool dbg_pit_ok_ = false;         ///< Pitch 反馈是否有效 Pitch feedback valid
++  bool dbg_neck_ok_ = false;        ///< 颈部反馈是否有效 Neck feedback valid
++  bool dbg_allow_enable_ = false;   ///< 头部闭环使能总标志 Head closed-loop enable gate
++  bool dbg_lock_valid_ = false;     ///< 下板零位锁稳标志 Lower-board zero-lock valid
++  bool dbg_hold_acked_ = false;     ///< 缩头握手是否闭合 Shrink handshake closed
++  bool dbg_scan_active_ = false;    ///< 本拍是否处于丢失目标扫描 Whether scanning this tick
++  uint8_t dbg_chassis_mode_out_ =
++      0U;  ///< 实际下发下板的底盘模式 Effective chassis mode sent to lower board
++  uint32_t dbg_relax_div_ = 0U;  ///< 失能告警分频计数 Divider for the disabled-state warning
++
+   CMD::GimbalCMD gimbal_cmd_{};      ///< 最新云台控制指令 Latest gimbal command
+   CMD::LauncherCMD launcher_cmd_{};  ///< 最新发射控制指令 Latest launcher command
+   LibXR::EulerAngle<float>
+@@ -2148,8 +2680,7 @@ class TurtleHead
+   float target_yaw_ =
+       0.0f;  ///< 小 Yaw 惯性目标角 (rad) Small-yaw inertial target angle (rad)
+   float target_pit_ = 0.0f;  ///< Pitch 惯性目标角 (rad) Pitch inertial target angle (rad)
+-  float big_yaw_direct_target_ =
+-      0.0f;  ///< 下板 DIRECT 模式目标角 (rad) Big-yaw DIRECT mode target (rad)
++  float big_yaw_cmd_target_ = 0.0f;  ///< 下板大 Yaw 目标（由模式决定角度或角速度）/ Lower-board yaw target
+   float target_yaw_dot_ =
+       0.0f;  ///< 自瞄 Yaw 前馈角速度 (rad/s) AI yaw feedforward velocity (rad/s)
+   float target_yaw_ddot_ =
+diff --git a/TurtleProtocol.hpp b/TurtleProtocol.hpp
+index 030571a..ce893b7 100644
+--- a/TurtleProtocol.hpp
++++ b/TurtleProtocol.hpp
+@@ -25,8 +25,8 @@ enum class BigYawMode : uint8_t
+   FOLLOW = 1U,  ///< 伸头主从模式：低带宽跟随 small_yaw 归零 Follow small_yaw toward zero
+   HOLD = 2U,    ///< 锁住当前大 Yaw 惯性角（单轴调试）Hold current inertial yaw
+   DIRECT = 3U,  ///< 跟踪上板下发的世界系绝对角目标 Track world-frame yaw setpoint
+-  LOCK_ZERO =
+-      4U,  ///< 相对底盘零点刚性锁死（缩头/伸展态防撞）Lock relative to chassis zero
++  LOCK_ZERO = 4U,  ///< 相对底盘零点刚性锁死（缩头/伸展态防撞）Lock relative to chassis zero
++  RATE = 5U,  ///< 跟踪上板下发的大 Yaw 角速度目标 (rad/s) Track big-yaw rate target
+ };
+ 
+ /**
+@@ -35,7 +35,7 @@ enum class BigYawMode : uint8_t
+  */
+ enum class FeederMode : uint8_t
+ {
+-  RELAX = 0U,       ///< 拨弹停止 Stop feeder
++  RELAX = 0U,       ///< 拨弹停止 Stop feeder·
+   CONTINUOUS = 1U,  ///< 连续供弹（带卡弹反转恢复）Continuous feed with jam recovery
+ };
+ 
+@@ -53,19 +53,20 @@ struct SentryCtrlSync
+   static constexpr uint8_t FLAG_IS_FIRE =
+       (1U << 2U);  ///< 允许发射请求标志 Fire request flag
+ 
++  static constexpr uint8_t FLAG_NAVIGATION = (1U << 3U);
++  static constexpr uint8_t FLAG_ROTOR_SCALE = (1U << 4U);
++
+   uint16_t state_seq = 0U;  ///< 上板每次发布递增（0 保留为无效值）Upper monotonic
+                             ///< sequence (0 reserved invalid)
+-  uint16_t auth_ack =
+-      0U;  ///< 回显最新收到的 auth_epoch Echoed TurtleBaseStatus::auth_epoch
++  uint16_t auth_ack =0U;  ///< 回显最新收到的 auth_epoch Echoed TurtleBaseStatus::auth_epoch
+   uint8_t chassis_mode = 0U;  ///< 对应 ChassisMode 枚举值 Target ChassisMode value
+   uint8_t big_yaw_mode = 0U;  ///< BigYawMode 枚举值 BigYawMode value
+   uint8_t feeder_mode = 0U;   ///< FeederMode 枚举值 FeederMode value
+   uint8_t flags = 0U;         ///< FLAG_* 位掩码 Bitmask of FLAG_*
+-  uint8_t hold_seq =
+-      0U;  ///< 缩头 HOLD/LOCK 握手请求序号 Handshake sequence for HOLD/LOCK
++  uint8_t hold_seq =0U;  ///< 缩头 HOLD/LOCK 握手请求序号 Handshake sequence for HOLD/LOCK
+   uint8_t reserved[3]{};  ///< 保留对齐字节（置 0）Reserved alignment bytes (zero)
+   float big_yaw_target =
+-      0.0f;  ///< 世界系绝对目标角 (rad) World-frame big-yaw setpoint (rad)
++      0.0f;  ///< DIRECT 为世界系角度 (rad)，RATE 为角速度 (rad/s) Mode-dependent yaw target
+ };
+ static_assert(sizeof(SentryCtrlSync) == 16U);
+ 
+@@ -89,6 +90,9 @@ struct TurtleBaseStatus
+   static constexpr uint8_t FLAG_LOCK_VALID =
+       (1U << 5U);  ///< 大 Yaw 零位锁定稳定标志 Big-yaw zero-lock valid flag
+ 
++
++  static constexpr uint8_t FLAG_NAV_ALIGNED = (1U << 6U);
++
+   uint16_t auth_epoch = 1U;    ///< 上电初值为 1，每次失联超限自增（跳过 0）Re-auth epoch
+                                ///< (non-zero, starts at 1)
+   uint16_t bullet_count = 0U;  ///< 估算供弹数 Estimated fired bullet count
+@@ -126,6 +130,7 @@ inline float WrapPi(float angle)
+  * @param pid_ang 外环角度 PID（禁用或清错时复位）。
+  *                Outer angle PID controller (reset on disable or fault clear).
+  * @param pid_vel 内环速度 PID（禁用或清错时复位）。
++
+  *                Inner velocity PID controller (reset on disable or fault clear).
+  */
+ inline void DriveDMMotorCmd(Motor& motor, const Motor::Feedback& fb,

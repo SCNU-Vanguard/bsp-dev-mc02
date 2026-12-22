@@ -19,6 +19,10 @@ requests:
   ref: null
 - id: QDU-Robomaster/RMMotor
   ref: null
+- id: SCNU-Vanguard/AtomCan
+  ref: null
+- id: SCNU-Vanguard/AtomUart
+  ref: null
 - id: SCNU-Vanguard/G4FricMotor
   ref: null
 - id: SCNU-Vanguard/HalfHelmBase
@@ -31,15 +35,13 @@ requests:
   ref: null
 - id: SCNU-Vanguard/TriFricLauncher
   ref: null
-- id: SCNU-Vanguard/VanguardDMMotor
-  ref: same-or-dev
-- id: SCNU-Vanguard/VescMotor
-  ref: null
-- id: SCNU-Vanguard/AtomUart
-  ref: null
 - id: SCNU-Vanguard/TurtleBase
   ref: null
 - id: SCNU-Vanguard/TurtleHead
+  ref: null
+- id: SCNU-Vanguard/VanguardDMMotor
+  ref: same-or-dev
+- id: SCNU-Vanguard/VescMotor
   ref: null
 - id: xrobot-org/BMI088
   ref: same-or-dev
@@ -51,8 +53,6 @@ requests:
   ref: same-or-dev
 - id: xrobot-org/TiltAHRS
   ref: same-or-dev
-- id: SCNU-Vanguard/AtomCan
-  ref: null
 modules:
   QDU-Robomaster/CMD:
     repo: https://github.com/QDU-Robomaster/CMD.git
@@ -243,7 +243,6 @@ modules:
     resolved_ref: dev
     ref_kind: branch
     commit: 119430a61fe2b3413a449538f78e7ffaae680fc0
-
   SCNU-Vanguard/AtomCan:
     repo: https://github.com/SCNU-Vanguard/AtomCan.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml

@@ -1,0 +1,66 @@
+diff --git a/DR16.hpp b/DR16.hpp
+index a9fdcbe..f17cb63 100644
+--- a/DR16.hpp
++++ b/DR16.hpp
+@@ -182,6 +182,7 @@ class DR16
+                                                    ///< Receive thread stack depth
+     LibXR::Thread::Priority thread_priority_uart;  ///< 接收线程优先级
+                                                    ///< Receive thread priority
++    bool wheel_controls_chassis = false;
+   };
+ 
+   /**
+@@ -199,8 +200,10 @@ class DR16
+    */
+   DR16(LibXR::UART& uart, CMD& cmd,
+        const Param& param = {.task_stack_depth_uart = 2048,
+-                             .thread_priority_uart = LibXR::Thread::Priority::HIGH})
+-      : cmd_(&cmd), uart_(std::addressof(uart)), sem_(0), op_(sem_, 20)
++                             .thread_priority_uart = LibXR::Thread::Priority::HIGH,
++                             .wheel_controls_chassis = false})
++      : cmd_(&cmd), wheel_controls_chassis_(param.wheel_controls_chassis),
++        uart_(std::addressof(uart)), sem_(0), op_(sem_, 20)
+   {
+     uart_->SetConfig({100000, LibXR::UART::Parity::EVEN, 8, 1});
+     /* 创建UART线程 */
+@@ -378,7 +381,13 @@ class DR16
+     {
+       UpdateWheelPos(curr_rc.res);
+     }
+-    if (wheel_pos_ != prev_wheel)
++    // 左中右上（手动发射）与左上（自瞄/导航档）均允许用小拨轮切换发射模式（AI/DEFAULT/MANUAL）
++    const bool wheel_uses_fire_mode =
++        (curr_rc.sw_l == 3U && curr_rc.sw_r == 1U) || (curr_rc.sw_l == 1U);
++    const bool entered_fire_mode = wheel_uses_fire_mode &&
++        (last_data_.sw_l != curr_rc.sw_l || last_data_.sw_r != curr_rc.sw_r);
++    if ((!wheel_controls_chassis_ || wheel_uses_fire_mode) &&
++        (wheel_pos_ != prev_wheel || (wheel_controls_chassis_ && entered_fire_mode)))
+     {
+       this->dr16_event_.Active(static_cast<uint32_t>(wheel_pos_));
+     }
+@@ -432,6 +441,17 @@ class DR16
+     output_data.chassis.x = std::clamp(output_data.chassis.x, -1.0f, 1.0f);
+     output_data.chassis.y = std::clamp(output_data.chassis.y, -1.0f, 1.0f);
+     output_data.chassis.z = std::clamp(output_data.chassis.z, -1.0f, 1.0f);
++    // Keep right-stick yaw in manual SHRINK (left middle, right bottom).
++    if (wheel_controls_chassis_ && !(curr_rc.sw_l == 3U && curr_rc.sw_r == 2U))
++    {
++      const bool manual_drive = curr_rc.sw_l == 3U && curr_rc.sw_r == 3U;
++      const bool wheel_valid = curr_rc.res >= DR16_CH_VALUE_MIN &&
++                               curr_rc.res <= DR16_CH_VALUE_MAX;
++      constexpr float wheel_start = DR16_CH_VALUE_MID + 20.0f;
++      output_data.chassis.z = manual_drive && wheel_valid
++          ? std::max(0.0f, (curr_rc.res - wheel_start) / (DR16_CH_VALUE_MAX - wheel_start))
++          : 0.0f;
++    }
+ 
+     output_data.chassis_online = true;
+     output_data.gimbal_online = true;
+@@ -566,6 +586,7 @@ class DR16
+   }
+ 
+   CMD* cmd_; /* CMD模块指针 */
++  const bool wheel_controls_chassis_;
+   WheelPos wheel_pos_ = WheelPos::DR16_WHEEL_MID;
+ 
+   Data last_data_{};     /* 上一帧数据 */

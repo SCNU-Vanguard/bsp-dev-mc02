@@ -1,0 +1,285 @@
+diff --git a/TurtleBase.hpp b/TurtleBase.hpp
+index 65912de..bac0913 100644
+--- a/TurtleBase.hpp
++++ b/TurtleBase.hpp
+@@ -53,6 +53,8 @@ struct TurtleBaseParam
+   float small_yaw_deadband = 0.03f;  ///< FOLLOW 小 Yaw 死区 (rad) / Small-yaw deadband
+   float big_yaw_follow_slew =
+       4.0f;  ///< FOLLOW 模式下大 Yaw 目标角速率上限 (rad/s) / Max follow slew
++  float big_yaw_rate_limit =
++      4.0f;  ///< RATE 模式大 Yaw 目标角速度上限 (rad/s) / Max rate target
+   bool big_yaw_imu_reverse =
+       false;  ///< 大 Yaw IMU 极性取反 / Reverse big-yaw IMU polarity
+   float hold_vel_tol =
+@@ -202,6 +204,7 @@ class TurtleBase
+ 
+     bool link_was_fresh = false;        ///< 上一拍跨板链路是否处于保鲜状态 Whether
+                                         ///< upper-to-lower sync link was fresh previously
++    uint32_t nav_aligned_ms = 0U;
+     uint8_t last_chassis_mode = 0xFFU;  ///< 上次下发给 Chassis<Omni> 的模式值 Last
+                                         ///< chassis mode sent to Chassis<Omni>
+     TurtleSentry::BigYawMode prev_big_mode =
+@@ -214,9 +217,11 @@ class TurtleBase
+                                    ///< velocity setpoint in LOCK_ZERO (rad/s)
+     float big_lock_int = 0.0f;  ///< LOCK_ZERO 抗饱和积分项状态 (N·m) Anti-windup integral
+                                 ///< term in LOCK_ZERO (N·m)
++    LibXR::MicrosecondTimestamp last_chassis_cmd_us = 0;
+     float shrink_omega_sp =
+         0.0f;  ///< LOCK_ZERO 下整形后的底盘旋转角速度 (rad/s) Rate-limited chassis spin
+                ///< setpoint in LOCK_ZERO (rad/s)
++    float nav_rotor_phase = 0.0f;  ///< 导航小陀螺正弦相位 Navigation spin phase (rad)
+     uint32_t hold_settle_acc_ms =
+         0U;  ///< HOLD/LOCK_ZERO 静止稳态确认计时 (ms) Accumulated settle time for
+              ///< HOLD/LOCK_ZERO (ms)
+@@ -403,6 +408,7 @@ class TurtleBase
+     {
+       // 缓存原始底盘指令并标记边沿待发布 / Cache raw chassis cmd and flag edge publish
+       state.chassis_cmd_in = chassis_cmd_sub.GetData();
++      state.last_chassis_cmd_us = now_us;
+       state.has_chassis_cmd_edge = true;
+       chassis_cmd_sub.StartWaiting();
+     }
+@@ -458,22 +464,25 @@ class TurtleBase
+     // HOLD 模式：惯性系锁住切入时的 big_target_yaw，角速度静止满 hold_settle_ms 后回显
+     // hold_seq HOLD mode: lock inertial yaw; echo hold_seq once |gyro_z| stays within
+     // hold_vel_tol for hold_settle_ms
+-    if (std::fabs(big_ins_gyro_z) <= param_.hold_vel_tol)
++    if (state.hold_ack_seq != state.sync_data.hold_seq)
+     {
+-      if (state.hold_settle_acc_ms < param_.hold_settle_ms)
++      if (std::fabs(big_ins_gyro_z) <= param_.hold_vel_tol)
+       {
+-        state.hold_settle_acc_ms += 1U;
++        if (state.hold_settle_acc_ms < param_.hold_settle_ms)
++        {
++          state.hold_settle_acc_ms += 1U;
++        }
++        if ((state.hold_settle_acc_ms >= param_.hold_settle_ms) &&
++            (state.sync_data.hold_seq != 0U))
++        {
++          state.hold_ack_seq = state.sync_data.hold_seq;
++        }
+       }
+-      if ((state.hold_settle_acc_ms >= param_.hold_settle_ms) &&
+-          (state.sync_data.hold_seq != 0U))
++      else
+       {
+-        state.hold_ack_seq = state.sync_data.hold_seq;
++        state.hold_settle_acc_ms = 0U;
+       }
+     }
+-    else
+-    {
+-      state.hold_settle_acc_ms = 0U;
+-    }
+     const float omega_sp =
+         pid_big_angle_.Calculate(state.big_target_yaw, big_ins_yaw, dt);
+     const float torque_cmd = pid_big_omega_.Calculate(omega_sp, big_ins_gyro_z, dt);
+@@ -511,6 +520,30 @@ class TurtleBase
+     DriveDMMotor(motor_big_yaw_, fb_big, torque_cmd, pid_big_angle_, pid_big_omega_);
+   }
+ 
++  void StepRateMode(float dt, const Motor::Feedback& fb_big, float big_ins_yaw,
++                    float big_ins_gyro_z,
++                    LoopState& state)
++  {
++    // RATE：把上位机角速度积分成惯性系目标角，角度环 + 速度前馈跟踪；rate=0 即保持角度。
++    // 目标角与实际角偏差限制在 ±0.3 rad，堵转或饱和时不会越积越远。
++    // RATE: integrate the host rate into an inertial target angle and track it with the
++    // angle loop plus rate feedforward; rate=0 holds. Lead is capped to +-0.3 rad.
++    state.hold_ack_seq = 0U;
++    const float rate = std::isfinite(state.sync_data.big_yaw_target)
++                           ? std::clamp(state.sync_data.big_yaw_target,
++                                        -param_.big_yaw_rate_limit,
++                                        param_.big_yaw_rate_limit)
++                           : 0.0f;
++    constexpr float max_lead = 0.3f;
++    const float lead = std::clamp(WrapPi(state.big_target_yaw + rate * dt - big_ins_yaw),
++                                  -max_lead, max_lead);
++    state.big_target_yaw = WrapPi(big_ins_yaw + lead);
++    const float omega_sp =
++        pid_big_angle_.Calculate(state.big_target_yaw, big_ins_yaw, dt) + rate;
++    const float torque_cmd = pid_big_omega_.Calculate(omega_sp, big_ins_gyro_z, dt);
++    DriveDMMotor(motor_big_yaw_, fb_big, torque_cmd, pid_big_angle_, pid_big_omega_);
++  }
++
+   /**
+    * @brief 执行 LOCK_ZERO 模式：相对底盘零位斜坡锁死、底盘角加速度前馈及稳态确认。
+    *        Execute LOCK_ZERO mode: ramp-lock big yaw to chassis zero with spin accel FF
+@@ -652,14 +685,24 @@ class TurtleBase
+     // inertial rate loop
+     state.hold_ack_seq = 0U;
+     float omega_sp = 0.0f;
+-    if (small_yaw_fresh && (std::fabs(state.small_yaw_angle) > param_.small_yaw_deadband))
++    const bool in_deadband =
++        !small_yaw_fresh || (std::fabs(state.small_yaw_angle) <= param_.small_yaw_deadband);
++    if (!in_deadband)
+     {
+       omega_sp =
+           std::clamp(pid_big_follow_.Calculate(
+                          0.0f, -param_.big_yaw_follow_sign * state.small_yaw_angle, dt),
+                      -param_.big_yaw_follow_slew, param_.big_yaw_follow_slew);
+     }
+-    const float torque_cmd = pid_big_omega_.Calculate(omega_sp, big_ins_gyro_z, dt);
++    // 死区内滤除大 Yaw 陀螺微小静态零偏，防止速度环积分拖着大 Yaw 缓慢飘移
++    // Suppress tiny static gyro bias inside follow deadband so the rate integrator stops drifting
++    constexpr float BIG_GYRO_BIAS_DEADBAND = 0.008f;  ///< 约 0.46 deg/s
++    float gyro_fb = big_ins_gyro_z;
++    if (in_deadband && (std::fabs(big_ins_gyro_z) < BIG_GYRO_BIAS_DEADBAND))
++    {
++      gyro_fb = 0.0f;
++    }
++    const float torque_cmd = pid_big_omega_.Calculate(omega_sp, gyro_fb, dt);
+     DriveDMMotor(motor_big_yaw_, fb_big, torque_cmd, pid_big_follow_, pid_big_omega_);
+   }
+ 
+@@ -738,11 +781,7 @@ class TurtleBase
+       state.big_lock_int = 0.0f;
+       state.hold_settle_acc_ms = 0U;
+       state.lock_valid_now = false;
+-      if ((big_mode != TurtleSentry::BigYawMode::HOLD) &&
+-          (big_mode != TurtleSentry::BigYawMode::LOCK_ZERO))
+-      {
+-        state.hold_ack_seq = 0U;
+-      }
++      state.hold_ack_seq = 0U;
+       state.prev_big_mode = big_mode;
+     }
+ 
+@@ -759,6 +798,9 @@ class TurtleBase
+       case TurtleSentry::BigYawMode::DIRECT:
+         StepDirectMode(dt, fb_big, big_ins_yaw, big_ins_gyro_z, state);
+         break;
++      case TurtleSentry::BigYawMode::RATE:
++        StepRateMode(dt, fb_big, big_ins_yaw, big_ins_gyro_z, state);
++        break;
+       case TurtleSentry::BigYawMode::LOCK_ZERO:
+         StepLockZeroMode(dt, sync_fresh, big_ok, fb_big, big_yaw_rel, state);
+         break;
+@@ -783,8 +825,9 @@ class TurtleBase
+    * @param state 循环状态结构体引用。
+    *              Reference to the loop runtime state.
+    */
+-  void DispatchChassisCmd(LibXR::MicrosecondTimestamp now_us, bool sync_fresh,
+-                          TurtleSentry::BigYawMode big_mode, LoopState& state)
++  void DispatchChassisCmd(LibXR::MicrosecondTimestamp now_us, float dt, bool sync_fresh,
++                          TurtleSentry::BigYawMode big_mode, float big_yaw_rel,
++                          LoopState& state)
+   {
+     // 依据同步保鲜状态提取上板请求底盘模式 (0=RELAX, 1=INDEPENDENT, 2=ROTOR, 3=FOLLOW)
+     // Extract requested ChassisMode when sync is fresh, else force RELAX (0)
+@@ -793,11 +836,64 @@ class TurtleBase
+     // 安装方向旋转 180° 补偿：对平移指令 x/y 取反，旋转 z 保持右手系正方向不变
+     // 180-deg inverted-mount compensation: negate translation x/y while preserving yaw
+     // sign z
+-    if (param_.chassis_cmd_flip_180)
++    const bool navigation =
++        (state.sync_data.flags & TurtleSentry::SentryCtrlSync::FLAG_NAVIGATION) != 0U;
++    if (param_.chassis_cmd_flip_180 && !navigation)
+     {
+       cmd_out.x = -cmd_out.x;
+       cmd_out.y = -cmd_out.y;
+     }
++    const bool chassis_cmd_fresh = state.last_chassis_cmd_us != 0 &&
++        (now_us - state.last_chassis_cmd_us).ToMillisecond() <= param_.ctrl_sync_timeout_ms;
++    if (navigation)
++    {
++      cmd_out.z = 0.0f;
++      if (target_chassis_mode == 3U)
++      {
++        // 导航底盘 FOLLOW 只要求大 Yaw 处于受控模式：伸头 FOLLOW（随小 Yaw）、缩头 RATE/HOLD
++        // Nav chassis FOLLOW only needs big yaw under control: FOLLOW when stretched,
++        // RATE/HOLD when shrunk
++        const bool big_yaw_controlled =
++            big_mode == TurtleSentry::BigYawMode::FOLLOW ||
++            big_mode == TurtleSentry::BigYawMode::RATE ||
++            big_mode == TurtleSentry::BigYawMode::HOLD ||
++            big_mode == TurtleSentry::BigYawMode::DIRECT;
++        if (!big_yaw_controlled || !chassis_cmd_fresh)
++        {
++          cmd_out = {};
++          target_chassis_mode = 0U;
++        }
++      }
++      else if (!chassis_cmd_fresh || big_mode == TurtleSentry::BigYawMode::RELAX)
++      {
++        cmd_out = {};
++        target_chassis_mode = 0U;
++      }
++    }
++    if (target_chassis_mode == 2U &&
++        (state.sync_data.flags & TurtleSentry::SentryCtrlSync::FLAG_ROTOR_SCALE) &&
++        (!chassis_cmd_fresh || cmd_out.self_define != CMD::ChasStat::ROTOR_SCALE))
++    {
++      cmd_out = {};
++      target_chassis_mode = 3U;
++    }
++    if (navigation && target_chassis_mode == 2U &&
++        big_mode != TurtleSentry::BigYawMode::LOCK_ZERO)
++    {
++      // Match the reference spin profile; Omni preserves its existing spin direction.
++      constexpr float pi = 3.14159265358979323846f;
++      state.nav_rotor_phase += 2.0f * dt;
++      if (state.nav_rotor_phase >= 2.0f * pi)
++      {
++        state.nav_rotor_phase -= 2.0f * pi;
++      }
++      const float omega = 2.5f * pi + 0.5f * pi * sinf(state.nav_rotor_phase);
++      cmd_out.z = std::clamp(omega / std::max(param_.chassis_max_omega, 0.1f), 0.0f, 1.0f);
++    }
++    else
++    {
++      state.nav_rotor_phase = 0.0f;
++    }
+     if (big_mode == TurtleSentry::BigYawMode::LOCK_ZERO)
+     {
+       // LOCK_ZERO 期间将 Chassis<Omni> 切至 INDEPENDENT (1) 并由 shrink_omega_sp 直接规划
+@@ -805,8 +901,8 @@ class TurtleBase
+       // 轮逆解与 PowerControl 限功率闭环 In LOCK_ZERO: force Chassis<Omni> to INDEPENDENT
+       // (1) with shaped z spin rate at 5 ms / edge rate
+       target_chassis_mode =
+-          (sync_fresh && (state.sync_data.chassis_mode != 0U)) ? 1U : 0U;
+-      cmd_out.z = std::clamp(
++          target_chassis_mode != 0U ? 1U : 0U;
++      cmd_out.z = navigation ? 0.0f : std::clamp(
+           state.shrink_omega_sp / std::max(param_.chassis_max_omega, 0.1f), -1.0f, 1.0f);
+       if (state.has_chassis_cmd_edge ||
+           ((now_us - state.last_cmd_pub_us).ToMillisecond() >= 5U))
+@@ -863,7 +959,8 @@ class TurtleBase
+     status_now.hold_ack_seq = state.hold_ack_seq;
+     status_now.flags =
+         (big_ok ? TurtleSentry::TurtleBaseStatus::FLAG_BIG_YAW_ONLINE : 0U) |
+-        (state.lock_valid_now ? TurtleSentry::TurtleBaseStatus::FLAG_LOCK_VALID : 0U);
++        (state.lock_valid_now ? TurtleSentry::TurtleBaseStatus::FLAG_LOCK_VALID : 0U) |
++        (state.nav_aligned_ms >= 50U ? TurtleSentry::TurtleBaseStatus::FLAG_NAV_ALIGNED : 0U);
+ 
+     // 关键字段变化边沿立即发布，其余按 10 ms 周期回传给上板
+     // Publish on state edge or every 10 ms to upper board
+@@ -945,8 +1042,12 @@ class TurtleBase
+       const float big_ins_gyro_z =
+           param_.big_yaw_imu_reverse ? -state.big_gyro.z() : state.big_gyro.z();
+ 
++      const bool navigation =
++          (state.sync_data.flags & TurtleSentry::SentryCtrlSync::FLAG_NAVIGATION) != 0U;
++      const bool control_fresh =
++          sync_fresh && (!navigation || state.sync_data.auth_ack == auth_epoch_);
+       const auto big_mode =
+-          StepBigYawControl(dt, sync_fresh, big_imu_fresh, small_yaw_fresh, big_ok,
++          StepBigYawControl(dt, control_fresh, big_imu_fresh, small_yaw_fresh, big_ok,
+                             fb_big, big_yaw_rel, big_ins_yaw, big_ins_gyro_z, state);
+ 
+       if (big_ok && std::isfinite(big_yaw_rel))
+@@ -954,7 +1055,12 @@ class TurtleBase
+         topic_yaw_angle_.Publish(big_yaw_rel, now_us);
+       }
+ 
+-      DispatchChassisCmd(now_us, sync_fresh, big_mode, state);
++      DispatchChassisCmd(now_us, dt, control_fresh, big_mode, big_yaw_rel, state);
++      const float chassis_yaw_rate = big_ins_gyro_z - fb_big.omega;
++      const bool nav_aligned = control_fresh && navigation && state.last_chassis_mode == 3U &&
++          big_mode == TurtleSentry::BigYawMode::HOLD &&
++          std::fabs(big_yaw_rel) <= 0.07f && std::fabs(chassis_yaw_rate) < 0.10f;
++      state.nav_aligned_ms = nav_aligned ? std::min<uint32_t>(state.nav_aligned_ms + 1U, 50U) : 0U;
+       PublishBaseStatus(now_us, big_ok, state);
+ 
+       LibXR::Thread::SleepUntil(last_wake, 1);
