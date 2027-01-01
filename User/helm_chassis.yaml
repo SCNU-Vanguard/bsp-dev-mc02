@@ -210,9 +210,10 @@ modules:
             pit_yaw_acc: 0.0f
             base_tau: 0.0f
             coupling: false
-            yaw_eso_gain: 1.0f  # 回退至 Stage 5.9 已验收 ESO 基线，消除动态跟随滞后与静摩擦死区
+            yaw_eso_gain: 0.7f  # 手动 Yaw ESO 补偿增益
             yaw_eso_max: 35.0f  # 比例缩放后对称限幅 (rad/s²) (~0.55 N·m)
             pit_eso_torque_max: 'std::numeric_limits<float>::max()'  # 下板 enable_pit=false，保持与 GimbalMbc::Param 默认值一致
+          auto_yaw_eso_gain: 1.0f  # 上板 FLAG_AUTO_AIM 有效时的目标增益
   - module: SCNU-Vanguard/SharedTopicFDCAN
     id: canfd_bridge
     args:
