@@ -156,7 +156,7 @@ modules:
     requested: half-helm-eso
     resolved_ref: half-helm-eso
     ref_kind: branch
-    commit: 5a03624003329db5d99aaed94673b34a33c00b77
+    commit: b2fb4f9f8f4d7638d3b6fda95660252b8b2b0d14
   SCNU-Vanguard/SharedTopicFDCAN:
     repo: https://github.com/SCNU-Vanguard/SharedTopicFDCAN.git
     source: https://scnu-vanguard.github.io/vanguard-modules/index.yaml
