@@ -69,6 +69,7 @@ modules:
       - chassis_cmd_topic_name: "chassis_cmd"
       - gimbal_cmd_topic_name: "gimbal_cmd"
       - launcher_cmd_topic_name: "launcher_cmd"
+      - arm_cmd_topic_name: "arm_cmd"
   - module: QDU-Robomaster/DR16
     id: dr16
     args:
@@ -304,3 +305,4 @@ modules:
           - '{{{"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "turtle_head", TurtleHead::Mode::RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "turtle_head", TurtleHead::Mode::CHASSIS_RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_BOT, "turtle_head", TurtleHead::Mode::FEEDER_RELAX}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "cmd", CMD::Mode::CMD_OP_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "turtle_head", TurtleHead::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "turtle_head", TurtleHead::Mode::CHASSIS_FOLLOW}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_MID, "turtle_head", TurtleHead::Mode::FEEDER_CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "cmd", CMD::Mode::CMD_AUTO_CTRL}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "turtle_head", TurtleHead::Mode::ENABLE}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "turtle_head", TurtleHead::Mode::CHASSIS_ROTOR}, {"dr16", DR16::SwitchPos::DR16_SW_L_POS_TOP, "turtle_head", TurtleHead::Mode::FEEDER_CONTINUOUS}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_TOP, "turtle_head", TurtleHead::Mode::NORMAL}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_MID, "turtle_head", TurtleHead::Mode::STRETCH}, {"dr16", DR16::SwitchPos::DR16_SW_R_POS_BOT, "turtle_head", TurtleHead::Mode::SHRINK}, {"dr16", DR16::WheelPos::DR16_WHEEL_MAX, "cmd", CMD::FireMode::MANUAL}, {"dr16", DR16::WheelPos::DR16_WHEEL_MID, "cmd", CMD::FireMode::DEFAULT}, {"dr16", DR16::WheelPos::DR16_WHEEL_MIN, "cmd", CMD::FireMode::AI}}}'
 settings:
   monitor_sleep_ms: 1000
+  stoppable: false

@@ -13,6 +13,7 @@ modules:
       - chassis_cmd_topic_name: "chassis_cmd"
       - gimbal_cmd_topic_name: "gimbal_cmd"
       - launcher_cmd_topic_name: "launcher_cmd"
+      - arm_cmd_topic_name: "arm_cmd"
   - module: QDU-Robomaster/Referee
     id: referee
     args:
@@ -190,3 +191,4 @@ modules:
       - stale_timeout_ms: 20U
 settings:
   monitor_sleep_ms: 1000
+  stoppable: false
